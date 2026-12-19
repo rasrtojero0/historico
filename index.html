@@ -7,8 +7,8 @@
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <script>
 /* ====== CONFIGURACIÓN: pegá acá los datos de tu proyecto de Supabase ====== */
-const SUPABASE_URL = 'https://tseguotklbphhjbaotht.supabase.co';
-const SUPABASE_KEY = 'sb_publishable_0OPoOIhTPQk8njumefFEAg_Q2GMaAHW';
+const SUPABASE_URL = '';   // ej.: https://abcdxyz.supabase.co
+const SUPABASE_KEY = '';   // clave "publishable" o "anon public" (NO la secret / service_role)
 /* ========================================================================== */
 </script>
 <style>
@@ -101,7 +101,7 @@ header h1 small{display:block;font-size:11px;font-weight:400;opacity:.75}
   <span class="grow"></span>
   <div id="busy"><span id="busyTxt">Procesando…</span><progress id="busyPr" max="1" value="0"></progress><button id="busyStop" hidden>Detener</button></div>
   <details class="dd" id="userDD"><summary class="hb" id="userBtn">Usuario</summary>
-    <div class="ddm r"><div class="who" id="whoTxt"></div><button id="reloadBtn">Actualizar datos</button><button id="logoutBtn">Cerrar sesión</button></div>
+    <div class="ddm r"><div class="who" id="whoTxt"></div><button id="reloadBtn">Actualizar datos</button><button id="diagBtn">Probar conexión</button><button id="logoutBtn">Cerrar sesión</button></div>
   </details>
 </header>
 
@@ -323,7 +323,9 @@ const fromDB=r=>({id:r.id,medidor:r.medidor||'',tipo:TIPOS[r.tipo]?r.tipo:'otro'
 const toDB=p=>({id:p.id,medidor:p.medidor||null,tipo:p.tipo,sub:p.sub||null,descripcion:p.desc||null,codigo:p.codigo||null,fecha:p.fecha||null,operario:p.op||null,origen:p.src||null,
   calle:p.calle||null,numero:p.numero||null,direccion:p.dir||null,entre:p.entre||null,localidad:p.localidad||null,partido:p.partido||null,lat:p.lat??null,lng:p.lng??null,geo:p.geo||null,
   estado:p.estado||'pendiente',cambiado:p.cambiado||null,hist:p.hist||[],obs:p.obs||null,alta:p.alta||new Date().toISOString(),actualizado:new Date().toISOString(),actualizado_por:USER||null});
-async function save(pts){if(!pts.length)return true;try{await API.upsert('dificultades',pts.map(toDB),'id');return true}catch(e){console.error(e);toast('No se pudo guardar en la base: '+(e.message||e),7000);return false}}
+const errMsg=e=>{if(!e)return '';const a=[e.message||String(e)];if(e.details)a.push(e.details);if(e.hint)a.push('Sugerencia: '+e.hint);if(e.code)a.push('código '+e.code);return a.join(' · ')};
+let LASTERR='';
+async function save(pts){if(!pts.length)return true;const u=[...new Map(pts.map(p=>[p.id,p])).values()];try{await API.upsert('dificultades',u.map(toDB),'id');return true}catch(e){console.error(e);LASTERR=errMsg(e);toast('No se pudo guardar en la base: '+LASTERR,9000);return false}}
 const saveGeo=rows=>API.upsert('geocache',rows,'k').catch(e=>console.warn(e));
 
 let P=[];const byId=new Map();const GEO=new Map();
@@ -480,7 +482,8 @@ function readFileBg(f){
 }
 const has=(T,k)=>T.idx[k]>=0;
 const g=(r,k)=>{const v=r[KI[k]];return v instanceof Date?v:String(v??'').trim()};
-function toISO(v){
+function toISO(v){const r=toISO0(v);if(!r)return '';const y=+r.slice(0,4);return /^\d{4}-/.test(r)&&y>=2000&&y<=2100?r:''}
+function toISO0(v){
   if(v instanceof Date)return isNaN(v)?'':v.toISOString();
   if(!v)return '';
   if(/^\d{5}(\.\d+)?$/.test(v)){const d=new Date(Math.round((+v-25569)*864e5));return new Date(d.getTime()+d.getTimezoneOffset()*6e4).toISOString()}
@@ -488,6 +491,7 @@ function toISO(v){
   if(m)return new Date(+(m[3].length===2?'20'+m[3]:m[3]),m[2]-1,+m[1],+(m[4]||0),+(m[5]||0),+(m[6]||0)).toISOString();
   const d=new Date(v);return isNaN(d)?'':d.toISOString();
 }
+const VACIO='(vacío)';
 const kindOf=T=>has(T,'desc')&&has(T,'cod')?'comunicados':(has(T,'prog')||has(T,'sgc'))?'pendientes':(has(T,'lat')&&has(T,'lng'))?'relevamiento':(has(T,'med')&&(has(T,'calle')||has(T,'dir'))&&has(T,'est'))?'generico':'';
 function clsTxt(t){const n=norm(t);
   if(/INTERNO/.test(n))return['interno',''];
@@ -521,9 +525,11 @@ function buildEvents(T,kind,sel){
     const e={id:b.med?'M'+b.med:'X'+norm(b.dir+b.loc),medidor:b.med,calle:b.calle,numero:b.num,dir:b.dir,entre:g(r,'entre'),localidad:b.loc,partido:b.par,
       f:toISO(g(r,'fecha')),op:title(g(r,'op')),src,obs:kind==='comunicados'?'':g(r,'obs'),lat:ll?ll[0]:null,lng:ll?ll[1]:null,codigo:g(r,'cod')};
     if(kind==='comunicados'){const d=g(r,'desc');e.desc=d;if(sel.has(d)){[e.tipo,e.sub]=clsTxt(d);ev.push(e)}else if(isOk(d)){e.ok=true;ev.push(e)}}
-    else{const v=g(r,'est');
+    else{const v=String(g(r,'est'));
+      if(isOk(v)){e.ok=true;e.desc=title(v);ev.push(e);continue}
+      if(!sel.has(v||VACIO))continue;
       if(kind==='relevamiento'){if(!v){e.tipo='directo';e.sub='';e.desc='Relevado: cambio directo'}else{[e.tipo,e.sub]=clsTxt(v);e.desc='Relevado: '+title(v)}}
-      else{if(!v)continue;[e.tipo,e.sub]=clsTxt(v);e.desc=title(v);if(isOk(v))e.ok=true}
+      else{if(!v)continue;[e.tipo,e.sub]=clsTxt(v);e.desc=title(v)}
       ev.push(e)}
   }
   return ev;
@@ -578,7 +584,18 @@ async function importTable(f){
       <div class="acts"><button class="btn pri" id="goImp">Cargar a la base</button><button class="btn" id="noImp">Cancelar</button></div>`,done);
     $('noImp').onclick=closeDlg;
     $('goImp').onclick=()=>{const sel=new Set([...$('dl').querySelectorAll('input:checked')].map(i=>arr[+i.value][0]));dlgCb=null;closeDlg();finishImport(f,T,kind,sel)};
-  }else finishImport(f,T,kind,new Set());
+  }else{
+    const cnt=new Map();for(const r of T.rows){const v=String(g(r,'est'));if(isOk(v))continue;const k=v||VACIO;cnt.set(k,(cnt.get(k)||0)+1)}
+    const tip=k=>k===VACIO?(kind==='relevamiento'?'directo':'otro'):clsTxt(k)[0];
+    const arr=[...cnt.entries()].sort((a,b)=>(DIFS.has(tip(b[0]))-DIFS.has(tip(a[0])))||b[1]-a[1]);
+    const colName=has(T,'est')?T.H[T.idx.est]:'(ninguna)';
+    openDlg(kind==='relevamiento'?'Cargar relevamiento':'Cargar planilla',`<p><b>${esc(f.name)}</b> · ${T.rows.length.toLocaleString('es-AR')} filas · resultado tomado de la columna <b>${esc(colName)}</b>.</p>
+      <p>Elegí qué va a la base. Por defecto solo las dificultades${kind==='relevamiento'?' y los cambios directos relevados':''}; lo que figura como <b>Otro</b> queda afuera salvo que lo marques.</p>
+      <div id="dl">${arr.map(([d,n],i)=>{const t=tip(d);return `<label class="desc-row"><input type="checkbox" value="${i}" ${DIFS.has(t)||(t==='directo'&&kind==='relevamiento')?'checked':''}><span>${esc(d)} <em>→ ${esc(TIPOS[t].n)}</em></span><em>${n}</em></label>`}).join('')||'<p>No encontré resultados en el archivo.</p>'}</div>
+      <div class="acts"><button class="btn pri" id="goImp">Cargar a la base</button><button class="btn" id="noImp">Cancelar</button></div>`,done);
+    $('noImp').onclick=closeDlg;
+    $('goImp').onclick=()=>{const sel=new Set([...$('dl').querySelectorAll('input:checked')].map(i=>arr[+i.value][0]));if(!sel.size)return toast('No marcaste nada para cargar');dlgCb=null;closeDlg();finishImport(f,T,kind,sel)};
+  }
 }
 async function finishImport(f,T,kind,sel){
   busy('Actualizando la base…');
@@ -590,7 +607,7 @@ async function finishImport(f,T,kind,sel){
   busy(null);refreshSelects();render(true);drawLog();
   const sin=r.touched.filter(p=>p.lat==null).length;
   openDlg(ok?'Carga lista':'La carga no se guardó',`<div class="kpis"><div class="kpi"><b>${r.nuevos}</b><span>casos nuevos</span></div><div class="kpi"><b>${r.act}</b><span>ya estaban y se actualizaron</span></div><div class="kpi"><b>${r.camb}</b><span>marcados como cambiados</span></div><div class="kpi"><b>${sin}</b><span>a ubicar por dirección</span></div></div>
-    ${ok?'':'<p class="note">Hubo un error al escribir en la base. Revisá la conexión y volvé a cargar el archivo: no se duplica nada.</p>'}
+    ${ok?'':`<p class="note">Hubo un error al escribir en la base, así que no quedó nada guardado. Mensaje de Supabase:<br><b>${esc(LASTERR)}</b><br>Probá <b>Usuario → Probar conexión</b> para ver qué tabla falla.</p>`}
     ${sin?'<p>Las direcciones sin coordenadas se ubican en segundo plano (arriba ves el avance). Podés seguir usando el mapa.</p>':''}
     <div class="acts"><button class="btn pri" id="okImp">Ver en el mapa</button></div>`,()=>{done();geocodeMissing()});
   $('okImp').onclick=closeDlg;
@@ -687,11 +704,14 @@ async function runCompare(name,T){
   T.rows=null;
   if(fixed.length)await save(fixed);
   const nm=matches.filter(m=>m.how==='Mismo medidor').length;
-  let id=null;
-  try{busy('Guardando el resultado…');id=(await API.insert('comparaciones',{archivo:name,recibidas:tasks.length,coincidencias:matches.length,por_medidor:nm,por_direccion:matches.length-nm,items:matches,usuario:USER})).id}catch(e){console.warn(e);toast('La comparación no se pudo guardar en la base (sí podés exportarla)',6000)}
-  busy(null);
-  startCmp({id,name,recibidas:tasks.length,tasks,matches,fixed:fixed.length,fecha:new Date().toISOString(),usuario:USER});
+  busy('Guardando el resultado…');
+  startCmp({id:null,name,recibidas:tasks.length,tasks,matches,fixed:fixed.length,fecha:new Date().toISOString(),usuario:USER});
+  await saveCmp();busy(null);
 }
+async function saveCmp(){if(!CMP||CMP.id)return;const M=CMP.matches,nm=M.filter(m=>m.how==='Mismo medidor').length;
+  try{CMP.id=(await API.insert('comparaciones',{archivo:CMP.name,recibidas:CMP.recibidas,coincidencias:M.length,por_medidor:nm,por_direccion:M.length-nm,items:M.map(({_s,...m})=>m),usuario:USER})).id;CMP.err='';toast('Comparación guardada en la base')}
+  catch(e){console.warn(e);CMP.err=errMsg(e)}
+  drawCmpSec()}
 const snap=p=>({id:p.id,medidor:p.medidor,tipo:p.tipo,sub:p.sub,desc:p.desc,fecha:p.fecha,op:p.op,partido:p.partido,estado:p.estado,nveces:veces(p),lat:p.lat,lng:p.lng});
 function startCmp(o){
   o.matches.forEach(m=>{m._s=norm([m.t.med,m.t.dir,m.t.loc,m.t.par,m.t.zona,m.t.prog,m.t.op,m.p.op,m.t.sgc].join(' '))});
@@ -707,7 +727,7 @@ function drawCmpSec(){
   const M=CMP.matches,nm=M.filter(m=>m.how==='Mismo medidor').length,progs=uniq(M.map(m=>m.t.prog));
   $('cmpSec').innerHTML=`<h3>Comparación: ${esc(CMP.name)}</h3>
   <div class="cn"><b>${M.length.toLocaleString('es-AR')}</b> de ${CMP.recibidas.toLocaleString('es-AR')} tareas recibidas ya tienen una dificultad identificada</div>
-  <div class="l">${nm} por mismo medidor · ${M.length-nm} por misma dirección${CMP.fixed?` · ${CMP.fixed} puntos tomaron las coordenadas del archivo`:''}<br>${fmtDH(CMP.fecha)}${CMP.usuario?' · '+esc(CMP.usuario):''}${CMP.id?'':' · sin guardar en la base'}</div>
+  <div class="l">${nm} por mismo medidor · ${M.length-nm} por misma dirección${CMP.fixed?` · ${CMP.fixed} puntos tomaron las coordenadas del archivo`:''}<br>${fmtDH(CMP.fecha)}${CMP.usuario?' · '+esc(CMP.usuario):''}</div>${CMP.id?'':`<div class="note" style="margin:6px 0">Sin guardar en la base${CMP.err?': '+esc(CMP.err):''} <button class="lnk" id="cSave">Reintentar</button></div>`}
   <div class="grid2"><label>Programada como<select id="cProg"><option value="">Todas</option>${progs.map(v=>`<option${v===CMP.prog?' selected':''}>${esc(v)}</option>`).join('')}</select></label></div>
   <div class="chk"><label><input type="checkbox" id="cRev"${CMP.rev?' checked':''}> Solo reja sin programar con reja</label>
   ${CMP.tasks?`<label><input type="checkbox" id="cAll"${CMP.all?' checked':''}> Ver todas las tareas recibidas</label>`:''}<label><input type="checkbox" id="cHist"${CMP.hist?' checked':''}> Ver histórico de fondo</label></div>
@@ -715,7 +735,7 @@ function drawCmpSec(){
 }
 $('cmpSec').addEventListener('change',e=>{const id=e.target.id;if(id==='cProg')CMP.prog=e.target.value;if(id==='cRev')CMP.rev=e.target.checked;if(id==='cHist')CMP.hist=e.target.checked;
   if(id==='cAll'){CMP.all=e.target.checked;if(CMP.all&&map.getZoom()<14)toast('Acercá el mapa (zoom de barrio) para ver todas las tareas recibidas',5000)}render()});
-$('cmpSec').addEventListener('click',e=>{const fn={cRep:cmpReport,cX:cmpXLSX,cCsv:cmpCSV,cPdf:cmpPDF,cEnd:endCmp}[e.target.id];if(fn)try{fn()}catch(err){console.error(err);toast('Error: '+err.message,6000)}});
+$('cmpSec').addEventListener('click',e=>{const fn={cSave:saveCmp,cRep:cmpReport,cX:cmpXLSX,cCsv:cmpCSV,cPdf:cmpPDF,cEnd:endCmp}[e.target.id];if(fn)try{fn()}catch(err){console.error(err);toast('Error: '+err.message,6000)}});
 function endCmp(){CMP=null;cmpLay.clearLayers();allLay.clearLayers();$('cmpSec').style.display='none';$('cmpSec').innerHTML='';render()}
 function drawCmp(fit){
   cmpLay.clearLayers();const M=cmpF();
@@ -918,6 +938,18 @@ $('locBtn').onclick=()=>{if(!navigator.geolocation)return toast('Este dispositiv
     meMarker=L.circleMarker(myPos,{radius:9,color:'#fff',weight:3,fillColor:'#1a73e8',fillOpacity:1}).addTo(map);map.setView(myPos,17)},()=>toast('No se pudo obtener la ubicación'),{enableHighAccuracy:true,timeout:12000})};
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&placing){placing=null;document.body.classList.remove('placing');toast('Ubicación cancelada')}});
 $('reloadBtn').onclick=()=>{$('userDD').open=false;loadData(false).then(()=>toast('Datos actualizados'))};
+$('diagBtn').onclick=async()=>{$('userDD').open=false;if(!sb)return toast('Modo de prueba: no hay base conectada');
+  openDlg('Probar conexión','<p>Probando cada tabla…</p>');const res=[];
+  const run=async(t,fn)=>{try{await fn();res.push([t,'OK',''])}catch(e){res.push([t,'Falla',errMsg(e)])}};
+  const chk=r=>{if(r&&r.error)throw r.error;return r};
+  for(const t of['dificultades','geocache','cargas','comparaciones'])await run('Leer '+t,async()=>chk(await sb.from(t).select('*',{count:'exact',head:true})));
+  await run('Escribir dificultades',async()=>{chk(await sb.from('dificultades').upsert({id:'__prueba__',tipo:'otro',hist:[]}));chk(await sb.from('dificultades').delete().eq('id','__prueba__'))});
+  await run('Escribir geocache',async()=>{chk(await sb.from('geocache').upsert({k:'__prueba__'}));chk(await sb.from('geocache').delete().eq('k','__prueba__'))});
+  await run('Escribir cargas',async()=>{const r=chk(await sb.from('cargas').insert({archivo:'__prueba__'}).select('id').single());chk(await sb.from('cargas').delete().eq('id',r.data.id))});
+  await run('Escribir comparaciones',async()=>{const r=chk(await sb.from('comparaciones').insert({archivo:'__prueba__',items:[]}).select('id').single());chk(await sb.from('comparaciones').delete().eq('id',r.data.id))});
+  const bad=res.filter(r=>r[1]!=='OK').length;
+  openDlg('Probar conexión',`<table class="t"><tbody>${res.map(r=>`<tr><td>${esc(r[0])}</td><td><b style="color:${r[1]==='OK'?'#1d7a3a':'#b3261e'}">${r[1]}</b></td><td class="l">${esc(r[2])}</td></tr>`).join('')}</tbody></table>
+  <p class="${bad?'note':''}" style="margin-top:12px">${bad?'Hay tablas con problemas. Lo más común es que el script <b>supabase_setup.sql</b> no se haya ejecutado completo: volvé a pegarlo entero en SQL Editor y tocá Run (no borra datos).':'Todo funciona: la app puede leer y escribir en las cuatro tablas.'}</p>`)};
 $('logoutBtn').onclick=async()=>{$('userDD').open=false;if(sb)await sb.auth.signOut();location.reload()};
 document.addEventListener('click',e=>{for(const d of[$('expDD'),$('userDD')])if(d.open&&!d.contains(e.target))d.open=false});
 
