@@ -155,6 +155,7 @@ header h1 small{display:block;font-size:11px;font-weight:400;opacity:.75}
       <label>Programada como<select id="fProg"></select></label>
       <label>Zona<select id="fZona"></select></label>
       <label>Partido<select id="fPar"></select></label>
+      <label>Operario asignado<select id="fOp"></select></label>
       <label>Coincide por<select id="fHow"><option value="">Todas</option><option>Mismo medidor</option><option>Misma dirección</option></select></label>
     </div>
     <div class="chk"><label><input type="checkbox" id="fRev"> Solo reja sin programar con reja</label></div>
@@ -480,7 +481,8 @@ const cmpLay=L.layerGroup().addTo(map),allLay=L.layerGroup().addTo(map);
 let heat=null,heatOn=false,allOn=false,meMarker=null,CMP=null;
 
 /* ---------- comparación ---------- */
-const FIL={q:'',tipos:new Set(['interno','reja','tapiado']),prog:'',zona:'',par:'',how:'',rev:false};
+const FIL={q:'',tipos:new Set(['interno','reja','tapiado']),prog:'',zona:'',par:'',op:'',how:'',rev:false};
+const opName=o=>{o=String(o||'').trim();return !o||/SIN ASIGNAR/i.test(o)?'Sin asignar':o};
 const revisar=m=>m.p.tipo==='reja'&&!/REJA/.test(norm(m.t.prog+' '+m.t.trab));
 $('cmpIn').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
   try{busy('Leyendo '+f.name+' (solo las columnas necesarias)…');const T=await readFileBg(f);busy(null);runCompare(f.name,T)}catch(err){console.error(err);busy(null);toast('No se pudo leer el archivo: '+errMsg(err),8000)}});
@@ -491,8 +493,11 @@ async function runCompare(name,T){
     let emi=g(r,'emi'),vto=g(r,'vto');if(emi instanceof Date)emi=fmtD(emi.toISOString());if(vto instanceof Date)vto=fmtD(vto.toISOString());
     const t={med:b.med,dir:b.dir,loc:b.loc,par:b.par,lat:ll?ll[0]:null,lng:ll?ll[1]:null,sgc:g(r,'sgc'),contrato:g(r,'contrato'),prog:g(r,'prog'),trab:g(r,'trab'),emi,est:g(r,'est'),vto,vis:g(r,'vis'),op:title(g(r,'op')),zona:g(r,'zona'),
       kp:keyP(b.calle,b.num,b.par),kl:keyL(b.calle,b.num,b.loc)};
-    tasks.push(t);if(t.med)meds.add(t.med);if(t.kp)keys.add(t.kp);if(t.kl)keys.add(t.kl)}
+    t.op=opName(t.op);tasks.push(t);if(t.med)meds.add(t.med);if(t.kp)keys.add(t.kp);if(t.kl)keys.add(t.kl)}
   T.rows=null;
+  const oa=new Map();for(const t of tasks){let o=oa.get(t.op);if(!o){o={op:t.op,tot:0,z:new Map(),loc:new Map()};oa.set(t.op,o)}o.tot++;if(t.zona)o.z.set(t.zona,(o.z.get(t.zona)||0)+1);if(t.loc)o.loc.set(t.loc,(o.loc.get(t.loc)||0)+1)}
+  const top=mp=>[...mp.entries()].sort((a,b)=>b[1]-a[1]).slice(0,2).map(x=>x[0]).join(', ');
+  const ops=[...oa.values()].map(o=>({op:o.op,tot:o.tot,zona:top(o.z),loc:top(o.loc)}));
   let rows;
   try{rows=await API.find([...meds],[...keys],true,(a,b)=>busy('Cruzando con la base…',a,b))}catch(e){busy(null);return openDlg('No se pudo comparar',`<p class="note">${esc(errMsg(e))}</p><p>Probá <b>Usuario → Probar conexión</b>.</p>`)}
   busy(null);
@@ -503,25 +508,26 @@ async function runCompare(name,T){
     if(!p){p=(t.kp&&byKey.get(t.kp))||(t.kl&&byKey.get(t.kl));how='Misma dirección'}
     if(!p)continue;const {kp,kl,...tt}=t;
     matches.push({t:tt,how,p:{id:p.id,medidor:p.medidor,tipo:p.tipo,sub:p.sub,desc:p.desc,fecha:p.fecha,op:p.op,partido:p.partido,estado:p.estado,nveces:veces(p),lat:p.lat,lng:p.lng}})}
-  startCmp({id:null,name,recibidas:tasks.length,tasks:tasks.filter(t=>t.lat!=null).map(t=>({lat:t.lat,lng:t.lng,med:t.med,dir:t.dir,loc:t.loc,par:t.par,prog:t.prog,sgc:t.sgc,op:t.op,vto:t.vto,est:t.est})),matches,fecha:new Date().toISOString(),usuario:USER});
+  startCmp({id:null,name,ops,recibidas:tasks.length,tasks:tasks.filter(t=>t.lat!=null).map(t=>({zona:t.zona,lat:t.lat,lng:t.lng,med:t.med,dir:t.dir,loc:t.loc,par:t.par,prog:t.prog,sgc:t.sgc,op:t.op,vto:t.vto,est:t.est})),matches,fecha:new Date().toISOString(),usuario:USER});
   await saveCmp();
 }
 async function saveCmp(){if(!CMP||CMP.id)return;const M=CMP.matches,nm=M.filter(m=>m.how==='Mismo medidor').length;
-  try{CMP.id=(await API.insert('comparaciones',{archivo:CMP.name,recibidas:CMP.recibidas,coincidencias:M.length,por_medidor:nm,por_direccion:M.length-nm,items:M.map(({_s,...m})=>m),usuario:USER})).id;CMP.err=''}
-  catch(e){console.warn(e);CMP.err=errMsg(e)}
+  const row={archivo:CMP.name,recibidas:CMP.recibidas,coincidencias:M.length,por_medidor:nm,por_direccion:M.length-nm,items:M.map(({_s,...m})=>m),operarios:CMP.ops||null,usuario:USER};
+  try{CMP.id=(await API.insert('comparaciones',row)).id;CMP.err=''}
+  catch(e){if(/operarios/.test(errMsg(e))){try{delete row.operarios;CMP.id=(await API.insert('comparaciones',row)).id;CMP.err='';toast('Guardada sin el resumen por operario: falta actualizar el script de la base (ver instrucciones)',8000)}catch(e2){CMP.err=errMsg(e2)}}else{console.warn(e);CMP.err=errMsg(e)}}
   drawCmpSec()}
 function startCmp(o){
   o.matches.forEach(m=>{m._s=norm([m.t.med,m.t.dir,m.t.loc,m.t.par,m.t.zona,m.t.prog,m.t.op,m.p.op,m.t.sgc].join(' '))});
-  CMP=o;Object.assign(FIL,{q:'',prog:'',zona:'',par:'',how:'',rev:false});$('q').value='';$('fRev').checked=false;$('fHow').value='';
+  CMP=o;o.matches.forEach(m=>{m.t.op=opName(m.t.op)});Object.assign(FIL,{q:'',prog:'',zona:'',par:'',op:'',how:'',rev:false});$('q').value='';$('fRev').checked=false;$('fHow').value='';
   allOn=false;$('allBtn').classList.remove('on');$('allBtn').style.display=o.tasks?'':'none';
   $('cmpSec').style.display='block';$('fSec').style.display='block';$('baseSec').style.display='none';$('mapEmpty').style.display='none';
   const M=o.matches;
   const sel=(id,vals)=>{$(id).innerHTML='<option value="">Todas</option>'+uniq(vals).map(v=>`<option>${esc(v)}</option>`).join('')};
-  sel('fProg',M.map(m=>m.t.prog));sel('fZona',M.map(m=>m.t.zona));sel('fPar',M.map(m=>m.t.par));
+  sel('fProg',M.map(m=>m.t.prog));sel('fZona',M.map(m=>m.t.zona));sel('fPar',M.map(m=>m.t.par));sel('fOp',(o.ops?o.ops.map(x=>x.op):M.map(m=>m.t.op)));
   drawCmpSec();drawCmp(true);
   if(!M.length)toast('Ninguna tarea del archivo coincide con dificultades de la base',7000);else cmpReport();
 }
-function cmpPass(m){const f=FIL;if(!f.tipos.has(m.p.tipo))return false;if(f.prog&&m.t.prog!==f.prog)return false;if(f.zona&&m.t.zona!==f.zona)return false;if(f.par&&m.t.par!==f.par)return false;
+function cmpPass(m){const f=FIL;if(!f.tipos.has(m.p.tipo))return false;if(f.prog&&m.t.prog!==f.prog)return false;if(f.zona&&m.t.zona!==f.zona)return false;if(f.par&&m.t.par!==f.par)return false;if(f.op&&m.t.op!==f.op)return false;
   if(f.how&&m.how!==f.how)return false;if(f.rev&&!revisar(m))return false;if(f.q&&!m._s.includes(f.q))return false;return true}
 const cmpF=()=>CMP?CMP.matches.filter(cmpPass):[];
 const mPos=m=>m.t.lat!=null?[m.t.lat,m.t.lng]:m.p.lat!=null?[m.p.lat,m.p.lng]:null;
@@ -531,9 +537,9 @@ function drawCmpSec(){
   <div class="cn"><b>${M.length.toLocaleString('es-AR')}</b> de ${CMP.recibidas.toLocaleString('es-AR')} tareas recibidas ya tienen una dificultad identificada</div>
   <div class="l">${nm.toLocaleString('es-AR')} por mismo medidor · ${(M.length-nm).toLocaleString('es-AR')} por misma dirección${sinPos?' · '+sinPos+' sin coordenadas':''}<br>${fmtDH(CMP.fecha)}${CMP.usuario?' · '+esc(CMP.usuario):''}</div>
   ${CMP.id?'':`<div class="note" style="margin:6px 0">Sin guardar en la base${CMP.err?': '+esc(CMP.err):''} <button class="lnk" id="cSave">Reintentar</button></div>`}
-  <div class="acts"><button class="btn pri" id="cRep">Informe</button><button class="btn" id="cX">Excel</button><button class="btn" id="cCsv">CSV</button><button class="btn" id="cPdf">PDF</button><button class="btn" id="cEnd">Cerrar</button></div>`;
+  <div class="acts"><button class="btn pri" id="cOps">Recorridos por operario</button><button class="btn pri" id="cRep">Informe</button><button class="btn" id="cX">Excel</button><button class="btn" id="cCsv">CSV</button><button class="btn" id="cPdf">PDF</button><button class="btn" id="cEnd">Cerrar</button></div>`;
 }
-$('cmpSec').addEventListener('click',e=>{const fn={cSave:saveCmp,cRep:cmpReport,cX:cmpXLSX,cCsv:cmpCSV,cPdf:cmpPDF,cEnd:endCmp}[e.target.id];if(fn)try{fn()}catch(err){console.error(err);toast('Error: '+err.message,6000)}});
+$('cmpSec').addEventListener('click',e=>{const fn={cOps:opsPanel,cSave:saveCmp,cRep:cmpReport,cX:cmpXLSX,cCsv:cmpCSV,cPdf:cmpPDF,cEnd:endCmp}[e.target.id];if(fn)try{fn()}catch(err){console.error(err);toast('Error: '+err.message,6000)}});
 function endCmp(){CMP=null;cmpLay.clearLayers();allLay.clearLayers();if(heat){map.removeLayer(heat);heat=null}$('cmpSec').style.display='none';$('fSec').style.display='none';$('baseSec').style.display='';loadBase();$('list').innerHTML='';$('mapEmpty').style.display='flex'}
 function drawCmp(fit){
   cmpLay.clearLayers();if(!CMP)return;const M=cmpF();
@@ -549,9 +555,10 @@ function drawCmp(fit){
   if(fit){const pts=M.map(mPos).filter(Boolean);if(pts.length)map.fitBounds(pts,{padding:[30,30],maxZoom:17})}
 }
 function drawAll(){
-  allLay.clearLayers();if(!CMP||!allOn||!CMP.tasks||map.getZoom()<14)return;
+  allLay.clearLayers();if(!CMP||!CMP.tasks)return;
+  const ruta=!!FIL.op;if(!ruta&&(!allOn||map.getZoom()<14))return;
   const b=map.getBounds();let n=0;
-  for(const t of CMP.tasks){if(!b.contains([t.lat,t.lng]))continue;if(++n>4000)break;
+  for(const t of CMP.tasks){if(ruta?t.op!==FIL.op:!b.contains([t.lat,t.lng]))continue;if(++n>4000)break;
     const mk=L.circleMarker([t.lat,t.lng],{renderer:canvas,radius:4,color:'#fff',weight:1,fillColor:'#5b6b7a',fillOpacity:.7});mk.on('click',()=>openTask(t));allLay.addLayer(mk)}
   cmpLay.eachLayer(l=>l.bringToFront&&l.bringToFront());
 }
@@ -625,9 +632,66 @@ async function listComps(){
   }catch(e){busy(null);openDlg('Comparaciones anteriores',`<p class="note">${esc(errMsg(e))}</p>`)}
 }
 $('compsBtn').onclick=listComps;
+
+/* ---------- recorridos por operario ---------- */
+let UMB=[10,25];try{const u=JSON.parse(localStorage.getItem('md_umbral')||'null');if(Array.isArray(u)&&u.length===2)UMB=u}catch(x){}
+const nivel=pct=>pct==null?{n:'—',c:'#9aa5b1'}:pct>=UMB[1]?{n:'Alta',c:'#d62828'}:pct>=UMB[0]?{n:'Media',c:'#e08a00'}:{n:'Baja',c:'#2b9348'};
+function opsStats(){
+  const M=CMP.matches.filter(m=>FIL.tipos.has(m.p.tipo));const by=new Map();
+  const get=op=>{let o=by.get(op);if(!o){o={op,tot:null,zona:'',loc:'',dif:0,rev:0,med:0};TK.forEach(k=>o[k]=0);by.set(op,o)}return o};
+  (CMP.ops||[]).forEach(x=>Object.assign(get(x.op),{tot:x.tot,zona:x.zona,loc:x.loc}));
+  M.forEach(m=>{const o=get(m.t.op);o.dif++;o[m.p.tipo]++;if(revisar(m))o.rev++;if(m.how==='Mismo medidor')o.med++;if(!o.zona&&m.t.zona)o.zona=m.t.zona});
+  const L2=[...by.values()].map(o=>({...o,pct:o.tot?o.dif/o.tot*100:null}));
+  return L2;
+}
+let opsSort='dif';
+function opsPanel(){
+  if(!CMP)return;const L0=opsStats(),asig=L0.filter(o=>o.op!=='Sin asignar'),sa=L0.find(o=>o.op==='Sin asignar');
+  const L2=[...asig].sort((a,b)=>opsSort==='pct'?((b.pct??-1)-(a.pct??-1)||b.dif-a.dif):opsSort==='tot'?((b.tot??0)-(a.tot??0)):opsSort==='op'?a.op.localeCompare(b.op,'es'):(b.dif-a.dif||(b.pct??0)-(a.pct??0)));
+  const totAsig=asig.reduce((s,o)=>s+(o.tot||0),0),difAsig=asig.reduce((s,o)=>s+o.dif,0),conDif=asig.filter(o=>o.dif>0).length;
+  const niv={Alta:0,Media:0,Baja:0};asig.forEach(o=>{const n=nivel(o.pct).n;if(niv[n]!=null)niv[n]++});
+  const ks=TK.filter(k=>L0.some(o=>o[k]));const mx=Math.max(1,...L2.map(o=>o.dif));
+  const noTot=!CMP.ops;
+  openDlg('Recorridos por operario',`<p class="l">${esc(CMP.name)} · ${fmtDH(CMP.fecha)}${noTot?' · esta comparación se guardó antes de existir el resumen por operario: no tiene el total de tareas asignadas':''}</p>
+  <div class="kpis">
+    <div class="kpi"><b>${asig.length}</b><span>operarios con tareas asignadas</span></div>
+    <div class="kpi" style="border-top-color:var(--am)"><b>${conDif}</b><span>operarios con tareas con dificultad</span></div>
+    ${noTot?'':`<div class="kpi"><b>${totAsig.toLocaleString('es-AR')}</b><span>tareas asignadas</span></div>`}
+    <div class="kpi" style="border-top-color:#7b3fe4"><b>${difAsig.toLocaleString('es-AR')}</b><span>asignadas con dificultad${noTot||!totAsig?'':' ('+(difAsig/totAsig*100).toFixed(1)+'%)'}</span></div>
+    ${sa?`<div class="kpi" style="border-top-color:#9aa5b1"><b>${sa.dif.toLocaleString('es-AR')}</b><span>con dificultad sin asignar${sa.tot?' (de '+sa.tot.toLocaleString('es-AR')+')':''}</span></div>`:''}
+  </div>
+  ${noTot?'':`<div class="leg"><span><i style="background:#d62828"></i>Alta: ${niv.Alta} operarios</span><span><i style="background:#e08a00"></i>Media: ${niv.Media}</span><span><i style="background:#2b9348"></i>Baja: ${niv.Baja}</span>
+   <span>Dificultad del recorrido = tareas con dificultad / tareas asignadas. Media desde <input id="u0" type="number" min="0" max="100" value="${UMB[0]}" style="width:4em">% · Alta desde <input id="u1" type="number" min="0" max="100" value="${UMB[1]}" style="width:4em">%</span></div>`}
+  <div class="acts" style="margin:6px 0 8px"><span class="l" style="align-self:center">Ordenar por:</span>${[['dif','Con dificultad'],['pct','% dificultad'],['tot','Tareas asignadas'],['op','Nombre']].map(([k,n])=>`<button class="btn${opsSort===k?' pri':''}" data-os="${k}" style="padding:4px 10px;min-height:32px">${n}</button>`).join('')}</div>
+  <div class="scroll"><table class="t"><thead><tr><th>Operario</th><th>Zona</th><th class="n">Asignadas</th><th class="n">Con dif.</th>${ks.map(k=>`<th class="n" title="${TIPOS[k].n}"><i style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${TIPOS[k].c}"></i></th>`).join('')}<th class="n">%</th><th>Nivel</th><th></th></tr></thead>
+  <tbody>${L2.map(o=>{const nv=nivel(o.pct);return `<tr><td><b>${esc(o.op)}</b>${o.rev?`<br><span class="l" style="color:#b3261e">${o.rev} con reja sin programar con reja</span>`:''}</td><td class="l">${esc(o.zona||o.loc||'')}</td><td class="n">${o.tot==null?'—':o.tot.toLocaleString('es-AR')}</td>
+    <td class="n"><b>${o.dif}</b><div style="height:5px;background:#eef1f4;border-radius:3px;margin-top:3px"><div style="height:5px;width:${o.dif/mx*100}%;background:var(--am);border-radius:3px"></div></div></td>
+    ${ks.map(k=>`<td class="n">${o[k]||''}</td>`).join('')}<td class="n">${o.pct==null?'—':o.pct.toFixed(1)+'%'}</td><td><b style="color:${nv.c}">${nv.n}</b></td>
+    <td>${CMP.tasks||o.dif?`<button class="btn" data-op="${esc(o.op)}" style="padding:4px 10px;min-height:32px">Ver recorrido</button>`:''}</td></tr>`}).join('')}</tbody></table></div>
+  <div class="acts"><button class="btn pri" id="oX">Excel</button><button class="btn" id="oPdf">PDF</button></div>`);
+  $('oX').onclick=opsXLSX;$('oPdf').onclick=opsPDF;
+  const u=()=>{const a=+$('u0').value,b=+$('u1').value;if(isFinite(a)&&isFinite(b)&&a<=b){UMB=[a,b];try{localStorage.setItem('md_umbral',JSON.stringify(UMB))}catch(x){}opsPanel()}};
+  if($('u0')){$('u0').onchange=u;$('u1').onchange=u}
+}
+$('dB').addEventListener('click',e=>{const s=e.target.closest('[data-os]');if(s){opsSort=s.dataset.os;opsPanel();return}
+  const b=e.target.closest('[data-op]');if(!b)return;FIL.op=b.dataset.op;$('fOp').value=FIL.op;dlgCb=null;closeDlg();drawCmp(false);fitOp();
+  const o=opsStats().find(x=>x.op===FIL.op);toast(`${FIL.op}: ${o&&o.tot!=null?o.tot+' tareas asignadas · ':''}${o?o.dif:0} con dificultad. En gris, el resto de su recorrido.`,7000)});
+function fitOp(){if(!FIL.op||!CMP)return;const pts=[...(CMP.tasks||[]).filter(t=>t.op===FIL.op).map(t=>[t.lat,t.lng]),...cmpF().map(mPos).filter(Boolean)];if(pts.length)map.fitBounds(pts,{padding:[40,40],maxZoom:16})}
+function opsRows(){return opsStats().sort((a,b)=>b.dif-a.dif||(b.tot||0)-(a.tot||0)).map(o=>{const r={'Operario':o.op,'Zona principal':o.zona||o.loc||'','Tareas asignadas':o.tot??'','Con dificultad':o.dif};TK.forEach(k=>{if(DIFS.has(k))r[TIPOS[k].n]=o[k]});r['% dificultad']=o.pct==null?'':+o.pct.toFixed(1);r['Nivel']=nivel(o.pct).n;r['Reja sin programar con reja']=o.rev;r['Coinciden por mismo medidor']=o.med;return r})}
+function opsXLSX(){const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,sheetFrom(opsRows()),'Recorridos');
+  const M=CMP.matches.filter(m=>FIL.tipos.has(m.p.tipo)).sort((a,b)=>a.t.op.localeCompare(b.t.op,'es'));XLSX.utils.book_append_sheet(wb,sheetFrom(cmpRows(M),'Street View'),'Tareas con dificultad');
+  XLSX.writeFile(wb,`recorridos_${CMP.name.replace(/\.[^.]+$/,'')}_${stamp()}.xlsx`,{compression:true});toast('Excel descargado')}
+function opsPDF(){const {jsPDF}=window.jspdf;const doc=new jsPDF({orientation:'landscape',unit:'mm',format:'a4'});const rows=opsRows();
+  doc.setFillColor(18,48,74);doc.rect(0,0,297,22,'F');doc.setTextColor(255);doc.setFontSize(15);doc.text('Dificultad de los recorridos por operario',12,14);
+  doc.setFontSize(9);doc.text('Generado '+fmtDH(new Date().toISOString())+(USER?' · '+USER:''),285,14,{align:'right'});doc.setTextColor(30);doc.setFontSize(10);
+  doc.text(`${CMP.name} · comparado el ${fmtDH(CMP.fecha)} · Nivel: Media desde ${UMB[0]}%, Alta desde ${UMB[1]}% de tareas con dificultad`,12,30);
+  const cols=Object.keys(rows[0]||{});
+  doc.autoTable({startY:36,head:[cols],body:rows.map(r=>cols.map(c=>r[c])),styles:{fontSize:8.5},headStyles:{fillColor:[18,48,74]},margin:{left:12,right:12},
+    didParseCell:d=>{if(d.section==='body'&&cols[d.column.index]==='Nivel'){const c={Alta:[214,40,40],Media:[224,138,0],Baja:[43,147,72]}[d.cell.raw];if(c){d.cell.styles.textColor=c;d.cell.styles.fontStyle='bold'}}}});
+  doc.save(`recorridos_${CMP.name.replace(/\.[^.]+$/,'')}_${stamp()}.pdf`);toast('PDF descargado')}
 $('dB').addEventListener('click',async e=>{const b=e.target.closest('[data-oc]');if(!b)return;
   try{busy('Abriendo…');const x=await API.one('comparaciones',b.dataset.oc);busy(null);closeDlg();
-    startCmp({id:x.id,name:x.archivo,recibidas:x.recibidas,tasks:null,matches:x.items||[],fecha:x.creado,usuario:x.usuario})}catch(err){busy(null);toast('No se pudo abrir: '+errMsg(err),7000)}});
+    startCmp({id:x.id,name:x.archivo,ops:x.operarios||null,recibidas:x.recibidas,tasks:null,matches:x.items||[],fecha:x.creado,usuario:x.usuario})}catch(err){busy(null);toast('No se pudo abrir: '+errMsg(err),7000)}});
 async function dumpBase(){
   try{const all=[];for(let f=0;;f+=1000){busy('Descargando la base…');const d=await API.page(f);all.push(...d);if(d.length<1000)break}busy(null);
     if(!all.length)return toast('La base está vacía');
@@ -646,7 +710,7 @@ $('dX').onclick=closeDlg;
 let qT;
 $('q').addEventListener('input',e=>{clearTimeout(qT);qT=setTimeout(()=>{FIL.q=norm(e.target.value);drawCmp()},200)});
 $('chips').addEventListener('click',e=>{const b=e.target.closest('[data-t]');if(!b)return;const t=b.dataset.t;if(e.detail===2||e.altKey)FIL.tipos=new Set([t]);else FIL.tipos.has(t)?FIL.tipos.delete(t):FIL.tipos.add(t);drawCmp()});
-[['fProg','prog'],['fZona','zona'],['fPar','par'],['fHow','how'],['fRev','rev']].forEach(([id,k])=>$(id).addEventListener('change',e=>{FIL[k]=e.target.type==='checkbox'?e.target.checked:e.target.value;drawCmp(k!=='rev'&&k!=='how')}));
+[['fProg','prog'],['fZona','zona'],['fPar','par'],['fOp','op'],['fHow','how'],['fRev','rev']].forEach(([id,k])=>$(id).addEventListener('change',e=>{FIL[k]=e.target.type==='checkbox'?e.target.checked:e.target.value;drawCmp(k!=='rev'&&k!=='how');if(k==='op')fitOp()}));
 $('fitBtn').onclick=()=>drawCmp(true);
 map.on('moveend',()=>{if(allOn)drawAll()});
 $('list').addEventListener('click',e=>{const cm=e.target.closest('[data-cm]');if(!cm||!CMP)return;const m=CMP._list[+cm.dataset.cm];const pos=m&&mPos(m);
