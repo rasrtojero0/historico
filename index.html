@@ -7,8 +7,8 @@
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <script>
 /* ====== CONFIGURACIÓN: pegá acá los datos de tu proyecto de Supabase ====== */
-const SUPABASE_URL = 'https://tseguotklbphhjbaotht.supabase.co';  
-const SUPABASE_KEY = 'sb_publishable_0OPoOIhTPQk8njumefFEAg_Q2GMaAHW';   
+const SUPABASE_URL = 'https://tseguotklbphhjbaotht.supabase.co';   // ej.: https://abcdxyz.supabase.co
+const SUPABASE_KEY = 'sb_publishable_0OPoOIhTPQk8njumefFEAg_Q2GMaAHW';   // clave "publishable" o "anon public" (NO la secret / service_role)
 /* ========================================================================== */
 </script>
 <style>
@@ -19,6 +19,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-ap
 button,select,input{font:inherit;color:inherit}
 button{cursor:pointer}
 :focus-visible{outline:3px solid var(--am);outline-offset:1px}
+.l{color:var(--mut);font-size:12px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -66,86 +67,72 @@ header h1 small{display:block;font-size:11px;font-weight:400;opacity:.75}
 .dd{position:relative}
 .dd>summary{list-style:none}
 .dd>summary::-webkit-details-marker{display:none}
-.ddm{position:absolute;left:0;top:46px;background:#fff;color:var(--ink);border-radius:10px;box-shadow:0 8px 30px rgba(0,0,0,.25);min-width:250px;padding:6px;z-index:1300}
-.ddm.r{left:auto;right:0}
+.ddm{position:absolute;right:0;top:46px;background:#fff;color:var(--ink);border-radius:10px;box-shadow:0 8px 30px rgba(0,0,0,.25);min-width:250px;padding:6px;z-index:1300}
 .ddm button{display:block;width:100%;text-align:left;background:none;border:0;padding:10px 12px;border-radius:7px}
 .ddm button:hover{background:#eef2f6}
 .ddm hr{border:0;border-top:1px solid var(--line);margin:4px 0}
 .ddm .who{padding:8px 12px;font-size:12px;color:var(--mut)}
 #busy{display:none;align-items:center;gap:8px;font-size:13px;background:#0c2236;padding:6px 10px;border-radius:8px}
 #busy progress{width:120px}
-#busy button{background:none;border:1px solid #5b7a96;color:#fff;border-radius:6px;padding:2px 8px}
-@media(max-width:760px){header{gap:6px;padding:6px 8px}header h1{font-size:15px}header h1 small{display:none}.hb{padding:6px 9px;min-height:38px;font-size:14px}#menuBtn{display:inline-flex}.ddm{left:auto;right:0}#busy{order:9;width:100%;font-size:12px;padding:4px 8px}#busy progress{flex:1}}
+@media(max-width:760px){header{gap:6px;padding:6px 8px}header h1{font-size:15px}header h1 small{display:none}.hb{padding:6px 9px;min-height:38px;font-size:14px}#menuBtn{display:inline-flex}#busy{order:9;width:100%;font-size:12px;padding:4px 8px}#busy progress{flex:1}}
 </style>
 <header>
-  <button class="hb" id="menuBtn" aria-label="Filtros y lista">Filtros</button>
+  <button class="hb" id="menuBtn" aria-label="Panel lateral">Panel</button>
   <h1>Mapa de dificultades<small>Interno · Reja · Tapiado</small></h1>
-  <label class="hb pri" for="fileIn" tabindex="0" title="Informe de comunicados, CSV de relevamientos o respaldo .json">Cargar al histórico</label>
-  <input type="file" id="fileIn" accept=".xlsx,.xls,.csv,.json" multiple hidden>
-  <label class="hb pri" for="cmpIn" tabindex="0" title="Cruzar un archivo de tareas recibidas con el histórico">Comparar archivo</label>
+  <label class="hb pri" for="fileIn" tabindex="0" title="Informe de comunicados, CSV de relevamientos u otra planilla con medidor y resultado">Cargar a la base</label>
+  <input type="file" id="fileIn" accept=".xlsx,.xls,.csv" multiple hidden>
+  <label class="hb pri" for="cmpIn" tabindex="0" title="Cruzar el archivo de tareas recibidas (PENDIENTE_TOTAL) con la base">Comparar archivo</label>
   <input type="file" id="cmpIn" accept=".xlsx,.xls,.csv" hidden>
-  <details class="dd" id="expDD"><summary class="hb">Informes</summary>
-    <div class="ddm">
-      <button data-x="rep">Informe del histórico</button>
-      <button data-x="comps">Comparaciones anteriores</button>
-      <hr>
-      <button data-x="xlsx">Excel del histórico filtrado</button>
-      <button data-x="pdf">PDF del histórico filtrado</button>
-      <button data-x="csv">CSV del histórico filtrado</button>
-      <button data-x="kml">KML (Google Earth / My Maps)</button>
-      <button data-x="ruta">Hoja de ruta ordenada</button>
-      <hr>
-      <button data-x="backup">Respaldo completo (.json)</button>
-    </div>
-  </details>
+  <button class="hb" id="compsBtn">Comparaciones</button>
   <span class="grow"></span>
-  <div id="busy"><span id="busyTxt">Procesando…</span><progress id="busyPr" max="1" value="0"></progress><button id="busyStop" hidden>Detener</button></div>
+  <div id="busy"><span id="busyTxt">Procesando…</span><progress id="busyPr" max="1" value="0"></progress></div>
   <details class="dd" id="userDD"><summary class="hb" id="userBtn">Usuario</summary>
-    <div class="ddm r"><div class="who" id="whoTxt"></div><button id="reloadBtn">Actualizar datos</button><button id="diagBtn">Probar conexión</button><button id="logoutBtn">Cerrar sesión</button></div>
+    <div class="ddm"><div class="who" id="whoTxt"></div><button id="diagBtn">Probar conexión</button><button id="dumpBtn">Descargar la base (CSV)</button><hr><button id="logoutBtn">Cerrar sesión</button></div>
   </details>
 </header>
 
 <style>
 #wrap{flex:1;display:flex;min-height:0;position:relative}
-#side{width:360px;background:#fff;border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0;z-index:1100;overflow-y:auto}
+#side{width:370px;background:#fff;border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0;z-index:1100;overflow-y:auto}
 #map{flex:1;min-height:0;background:#dde4ea}
-.sec{padding:10px 12px;border-bottom:1px solid var(--line)}
+.sec{padding:12px;border-bottom:1px solid var(--line)}
+.sec h3{margin:0 0 8px;font-size:14px}
+.tot{font-size:30px;font-weight:700;line-height:1}
+.trow{display:grid;grid-template-columns:14px minmax(0,1fr) auto auto;gap:4px 10px;align-items:center;font-size:14px;margin-top:10px}
+.trow i{width:12px;height:12px;border-radius:50%}
+.trow em{font-style:normal;color:var(--mut);font-size:12px;text-align:right}
+.trow b{text-align:right}
 #q{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:8px;font-size:16px}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
 .chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:#fff;border-radius:99px;padding:6px 10px;min-height:36px;font-size:13px}
 .chip i{width:12px;height:12px;border-radius:50%;display:inline-block;border:2px solid rgba(0,0,0,.25)}
-.chip b{font-weight:600}
 .chip.off{opacity:.4;text-decoration:line-through}
-.seg{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
-.seg button{flex:1;border:0;background:#fff;padding:8px 4px;font-size:13px;min-height:38px}
-.seg button.on{background:var(--azul);color:#fff}
-.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px;margin-top:6px}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px;margin-top:8px}
 .grid2 label{font-size:11px;color:var(--mut);display:flex;flex-direction:column;gap:2px}
-.grid2 select,.grid2 input{padding:7px 6px;border:1px solid var(--line);border-radius:7px;background:#fff;font-size:14px;width:100%}
+.grid2 select{padding:7px 6px;border:1px solid var(--line);border-radius:7px;background:#fff;font-size:14px;width:100%}
 .chk{display:flex;gap:6px 14px;flex-wrap:wrap;margin-top:8px;font-size:13px}
 .chk label{display:flex;align-items:center;gap:6px}
 .lnk{background:none;border:0;color:var(--azul2);text-decoration:underline;padding:4px 0;font-size:13px}
-#sum{font-size:13px;color:var(--mut);display:flex;justify-content:space-between;align-items:center;gap:6px}
-#sum b{color:var(--ink);font-size:20px}
-#list{flex:1 0 auto;min-height:120px}
-.it{display:flex;gap:10px;padding:9px 12px;border-bottom:1px solid #eef1f4;cursor:pointer;align-items:flex-start}
-.it:hover{background:#f3f7fa}
-.it i{flex:none;width:12px;height:12px;border-radius:50%;margin-top:5px}
-.it div{flex:1}
-.it .t{font-weight:600;font-size:14px}
-.it .s{font-size:12px;color:var(--mut)}
-.it .ub{flex:none;font-size:12px;border:1px solid var(--azul2);color:var(--azul2);background:#fff;border-radius:6px;padding:4px 8px}
-.more{padding:10px 12px;font-size:12px;color:var(--mut)}
-#empty{padding:24px 16px;color:var(--mut);font-size:14px}
-#empty b{color:var(--ink)}
-#log{font-size:11px;color:var(--mut);padding:8px 12px;border-top:1px solid var(--line)}
 #cmpSec{background:#fff8dc;border-bottom:2px solid var(--am);display:none}
 #cmpSec h3{color:#6b5300;font-size:13px;margin:0 0 4px}
 #cmpSec .cn{font-size:13px;margin:2px 0 6px}
-#cmpSec .cn b{font-size:18px}
-#cmpSec .l{font-size:12px;color:var(--mut)}
+#cmpSec .cn b{font-size:20px}
 #cmpSec .acts{margin-top:8px;gap:6px}
 #cmpSec .btn{padding:6px 10px;min-height:36px;font-size:13px}
+#fSec{display:none}
+#list{flex:1 0 auto;min-height:80px}
+.it{display:flex;gap:10px;padding:9px 12px;border-bottom:1px solid #eef1f4;cursor:pointer;align-items:flex-start}
+.it:hover{background:#f3f7fa}
+.it i{flex:none;width:12px;height:12px;border-radius:50%;margin-top:5px;outline:2px solid #111}
+.it div{flex:1}
+.it .t{font-weight:600;font-size:14px}
+.it .s{font-size:12px;color:var(--mut)}
+.more{padding:10px 12px;font-size:12px;color:var(--mut)}
+#log{font-size:12px;color:var(--mut)}
+#log div{padding:4px 0;border-bottom:1px solid #eef1f4}
+#mapEmpty{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;z-index:500;pointer-events:none}
+#mapEmpty div{background:rgba(255,255,255,.95);border-radius:12px;padding:18px 22px;max-width:420px;box-shadow:0 6px 24px rgba(0,0,0,.15);font-size:15px;pointer-events:auto}
+#mapEmpty b{display:block;font-size:17px;margin-bottom:6px}
 #mapBtns{display:flex;flex-direction:column;gap:6px}
 #mapBtns button{background:#fff;color:var(--azul);border:2px solid rgba(0,0,0,.2);border-radius:8px;padding:7px 10px;min-height:38px;font-size:13px;font-weight:600;box-shadow:0 1px 4px rgba(0,0,0,.15)}
 #mapBtns button.on{background:var(--azul);color:#fff}
@@ -154,56 +141,51 @@ header h1 small{display:block;font-size:11px;font-weight:400;opacity:.75}
 <main id="wrap">
 <aside id="side">
   <div class="sec" id="cmpSec"></div>
-  <div class="sec"><input id="q" type="search" placeholder="Buscar medidor, calle, localidad, operario…" autocomplete="off"></div>
-  <div class="sec">
-    <div class="chips" id="chips"></div>
-    <div class="seg" style="margin-top:8px" id="estSeg">
-      <button data-e="pendiente" class="on">Pendientes</button><button data-e="cambiado">Cambiados</button><button data-e="todos">Todos</button>
-    </div>
-    <div class="grid2">
-      <label>Partido<select id="fPar"></select></label>
-      <label>Localidad<select id="fLoc"></select></label>
-      <label>Operario / relevador<select id="fOp"></select></label>
-      <label>Origen<select id="fSrc"></select></label>
-      <label>Ubicación<select id="fUbi">
-        <option value="">Todas</option><option value="gps">GPS de relevamiento</option><option value="archivo">Coordenadas de pendientes</option><option value="aprox">Aproximada (por dirección)</option><option value="manual">Corregida a mano</option><option value="sin">Sin ubicar</option></select></label>
-      <label>Orden de la lista<select id="fOrd"><option value="fecha">Más recientes</option><option value="veces">Más veces informado</option><option value="dir">Dirección</option></select></label>
-      <label>Desde<input type="date" id="fDes"></label>
-      <label>Hasta<input type="date" id="fHas"></label>
-    </div>
-    <div class="chk">
-      <label><input type="checkbox" id="fRein"> Solo reincidentes</label>
-      <label><input type="checkbox" id="fVis"> Solo área visible</label>
-    </div>
-    <button class="lnk" id="clr">Limpiar filtros</button>
+  <div class="sec" id="baseSec">
+    <h3>Base de datos</h3>
+    <div id="baseBox" class="l">Cargando totales…</div>
+    <button class="lnk" id="refBase">Actualizar</button>
+    <h3 style="margin-top:14px">Últimas cargas</h3>
+    <div id="log">—</div>
   </div>
-  <div class="sec" id="sum"><span><b id="nTot">0</b> <span id="nLbl">casos</span> <span id="nSin"></span></span><button class="lnk" id="fitBtn">Encuadrar</button></div>
+  <div class="sec" id="fSec">
+    <input id="q" type="search" placeholder="Buscar medidor, calle, localidad, trabajo…" autocomplete="off">
+    <div class="chips" id="chips" style="margin-top:8px"></div>
+    <div class="grid2">
+      <label>Programada como<select id="fProg"></select></label>
+      <label>Zona<select id="fZona"></select></label>
+      <label>Partido<select id="fPar"></select></label>
+      <label>Coincide por<select id="fHow"><option value="">Todas</option><option>Mismo medidor</option><option>Misma dirección</option></select></label>
+    </div>
+    <div class="chk"><label><input type="checkbox" id="fRev"> Solo reja sin programar con reja</label></div>
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-top:6px"><span class="l"><b id="nTot" style="font-size:18px;color:var(--ink)">0</b> coincidencias</span><button class="lnk" id="fitBtn">Encuadrar</button></div>
+  </div>
   <div id="list"></div>
-  <div id="log"></div>
 </aside>
 <div id="map"></div>
+<div id="mapEmpty"><div><b>El mapa muestra el resultado de una comparación</b>Tocá <b style="display:inline;font-size:15px">Comparar archivo</b> y elegí el PENDIENTE_TOTAL: vas a ver acá las tareas recibidas que ya tienen una dificultad identificada en la base.</div></div>
 <div id="mapBtns">
-  <button id="heatBtn" title="Mancha de calor de las zonas con más casos">Zonas calientes</button>
+  <button id="allBtn" title="Mostrar en gris el resto de las tareas del archivo (con zoom de barrio)">Ver todas las tareas</button>
+  <button id="heatBtn">Zonas calientes</button>
   <button id="satBtn">Satélite</button>
-  <button id="locBtn" title="Centrar en mi ubicación">Mi ubicación</button>
+  <button id="locBtn">Mi ubicación</button>
 </div>
 </main>
 
 <style>
-dialog{border:0;border-radius:14px;padding:0;width:min(860px,96vw);max-height:92vh;box-shadow:0 20px 60px rgba(0,0,0,.35);color:var(--ink)}
+dialog{border:0;border-radius:14px;padding:0;width:min(880px,96vw);max-height:92vh;box-shadow:0 20px 60px rgba(0,0,0,.35);color:var(--ink)}
 dialog::backdrop{background:rgba(10,25,40,.55)}
 .dh{background:var(--azul);color:#fff;padding:14px 18px;display:flex;align-items:center;gap:10px;position:sticky;top:0;z-index:2}
 .dh h2{margin:0;font-size:18px;flex:1}
 .dh button{background:none;border:1px solid #5b7a96;color:#fff;border-radius:8px;padding:6px 12px;min-height:36px}
 .db{padding:16px 18px}
 .db p{margin:.3em 0 .8em}
-.l{color:var(--mut);font-size:12px}
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin-bottom:14px}
 .kpi{border:1px solid var(--line);border-radius:10px;padding:10px 12px;border-top:5px solid var(--azul)}
 .kpi b{display:block;font-size:26px;line-height:1.1}
 .kpi span{font-size:12px;color:var(--mut)}
 .bars{display:flex;flex-direction:column;gap:5px;margin:6px 0 16px}
-.br{display:grid;grid-template-columns:minmax(0,10em) minmax(0,1fr) 3.2em;gap:8px;align-items:center;font-size:13px}
+.br{display:grid;grid-template-columns:minmax(0,11em) minmax(0,1fr) 3.2em;gap:8px;align-items:center;font-size:13px}
 .br>span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .br .bt{display:flex;height:16px;background:#eef1f4;border-radius:4px;overflow:hidden}
 .br .bt i{display:block;height:100%}
@@ -212,7 +194,7 @@ dialog::backdrop{background:rgba(10,25,40,.55)}
 .leg i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:4px;vertical-align:-1px}
 h4{margin:14px 0 4px;font-size:15px}
 table.t{border-collapse:collapse;width:100%;font-size:13px}
-table.t th,table.t td{border-bottom:1px solid var(--line);padding:6px;text-align:left}
+table.t th,table.t td{border-bottom:1px solid var(--line);padding:6px;text-align:left;vertical-align:top}
 table.t td.n,table.t th.n{text-align:right}
 .scroll{overflow-x:auto}
 .acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
@@ -233,12 +215,9 @@ table.t td.n,table.t th.n{text-align:right}
 .pp h5 i{width:12px;height:12px;border-radius:50%;display:inline-block}
 .pp .tg{display:inline-block;font-size:12px;padding:2px 8px;border-radius:99px;color:#fff;margin-bottom:6px}
 .pp .l{margin:2px 0}
-.pp details{font-size:12px;margin:6px 0}
 .pp .row{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
-.pp .row a,.pp .row button{flex:1 1 auto;text-align:center;border:1px solid var(--azul2);color:var(--azul2);background:#fff;border-radius:7px;padding:7px 8px;text-decoration:none;font-size:13px;min-height:36px}
+.pp .row a{flex:1 1 auto;text-align:center;border:1px solid var(--azul2);color:var(--azul2);background:#fff;border-radius:7px;padding:7px 8px;text-decoration:none;font-size:13px;min-height:36px}
 .pp .row a.sv{background:var(--azul);color:#fff;border-color:var(--azul);font-weight:600}
-.pp .ok{color:#1d7a3a;font-weight:600;font-size:12px}
-.placing #map{cursor:crosshair}
 .leaflet-container{font:inherit}
 </style>
 <div id="toast"></div>
@@ -250,8 +229,7 @@ table.t td.n,table.t th.n{text-align:right}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
-/* Lectura de planillas: se usa dentro de un proceso en segundo plano (Web Worker).
-   Solo se quedan las columnas que el sistema necesita; el resto del archivo se descarta. */
+/* Lectura de planillas en segundo plano: solo se quedan las columnas necesarias. */
 function parseBook(X,buf,name,SPEC){
   function nz(s){return String(s==null?'':s).replace(/\uFFFD/g,'N').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/\s+/g,' ').trim()}
   var wb;
@@ -273,16 +251,9 @@ function parseBook(X,buf,name,SPEC){
 {
 'use strict';
 /* ---------- utilidades ---------- */
-const TIPOS={
-  interno:{n:'Medidor interno',c:'#7b3fe4'},
-  reja:{n:'Nicho con reja',c:'#e0a800'},
-  tapiado:{n:'Nicho tapiado',c:'#d62828'},
-  directo:{n:'Directo (relevado)',c:'#2b9348'},
-  otro:{n:'Otro',c:'#6c757d'}
-};
+const TIPOS={interno:{n:'Medidor interno',c:'#7b3fe4'},reja:{n:'Nicho con reja',c:'#e0a800'},tapiado:{n:'Nicho tapiado',c:'#d62828'},directo:{n:'Directo (relevado)',c:'#2b9348'},otro:{n:'Otro',c:'#6c757d'}};
 const TK=Object.keys(TIPOS);
 const DIFS=new Set(['interno','reja','tapiado']);
-const GEO_N={gps:'GPS del relevamiento',georef:'Aproximada por dirección',osm:'Aproximada por dirección',manual:'Corregida a mano',archivo:'Coordenadas del archivo de pendientes'};
 const PARTIDOS={'SAN MARTIN':'General San Martín','MALVINAS ARGENTIN.':'Malvinas Argentinas','MALVINAS ARGENTINAS':'Malvinas Argentinas','GRAL. RODRIGUEZ':'General Rodríguez','EXALT. DE LA CRUZ':'Exaltación de la Cruz','S. ANTONIO DE ARECO':'San Antonio de Areco','GRAL. LAS HERAS':'General Las Heras','S. ANDRES DE GILES':'San Andrés de Giles','JOSE C. PAZ':'José C. Paz','CAPITAN SARMIENTO':'Capitán Sarmiento','TRES DE FEBRERO':'Tres de Febrero','VICENTE LOPEZ':'Vicente López','MORON':'Morón','ITUZAINGO':'Ituzaingó','LUJAN':'Luján'};
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -291,171 +262,64 @@ const title=s=>String(s??'').replace(/\uFFFD/g,'ñ').toLowerCase().replace(/(^|[
 const dispCalle=c=>title(String(c??'').replace(/\(.*?\)|\(.*$/g,' ').split(',')[0]);
 const partidoNom=s=>{const n=norm(s);return n?(PARTIDOS[n]||title(s)):''};
 const pad=n=>String(n).padStart(2,'0');
-const dLocal=iso=>{if(!iso)return '';const d=new Date(iso);return isNaN(d)?'':d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())};
 const fmtD=iso=>{if(!iso)return '';const d=new Date(iso);return isNaN(d)?'':pad(d.getDate())+'/'+pad(d.getMonth()+1)+'/'+d.getFullYear()};
 const fmtDH=iso=>{if(!iso)return '';const d=new Date(iso);return isNaN(d)?'':fmtD(iso)+' '+pad(d.getHours())+':'+pad(d.getMinutes())};
-const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const inAMBA=(la,ln)=>la>-35.6&&la<-33.4&&ln>-60.8&&ln<-57.5;
 const svURL=p=>`https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${p.lat},${p.lng}`;
 const mapsURL=p=>`https://www.google.com/maps/search/?api=1&query=${p.lat},${p.lng}`;
 const dirURL=p=>`https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lng}`;
-const veces=p=>Array.isArray(p.hist)?p.hist.filter(h=>!h.ok).length:(p.nveces||1);
+const veces=p=>(p.hist||[]).filter(h=>!h.ok).length;
 const uniq=arr=>[...new Set(arr.filter(Boolean))].sort((a,b)=>a.localeCompare(b,'es'));
+const stamp=()=>{const d=new Date();return d.getFullYear()+pad(d.getMonth()+1)+pad(d.getDate())+'_'+pad(d.getHours())+pad(d.getMinutes())};
+const errMsg=e=>{if(!e)return '';if(typeof e==='string')return e;const a=[e.message||''];if(e.details)a.push(e.details);if(e.hint)a.push('Sugerencia: '+e.hint);if(e.code)a.push('código '+e.code);const s=a.filter(Boolean).join(' · ');if(s)return s;try{return JSON.stringify(e)}catch(x){return String(e)}};
 let toastT;
-function toast(m,ms=3200){const t=$('toast');t.textContent=m;t.style.display='block';clearTimeout(toastT);toastT=setTimeout(()=>t.style.display='none',ms)}
-function busy(txt,val,max,stoppable){const b=$('busy');if(txt==null){b.style.display='none';return}b.style.display='flex';$('busyTxt').textContent=txt;const pr=$('busyPr');if(max){pr.max=max;pr.value=val}else pr.removeAttribute('value');$('busyStop').hidden=!stoppable}
+function toast(m,ms=3500){const t=$('toast');t.textContent=m;t.style.display='block';clearTimeout(toastT);toastT=setTimeout(()=>t.style.display='none',ms)}
+function busy(txt,val,max){const b=$('busy');if(txt==null){b.style.display='none';return}b.style.display='flex';$('busyTxt').textContent=txt;const pr=$('busyPr');if(max){pr.max=max;pr.value=val}else pr.removeAttribute('value')}
+const tick=()=>new Promise(r=>setTimeout(r,0));
 
 if(!window.L||!window.XLSX){document.body.innerHTML='<p style="padding:20px">No se pudieron cargar las librerías. Revisá la conexión a internet y recargá la página.</p>';throw new Error('libs')}
 
-/* ---------- conexión con Supabase ---------- */
+/* ---------- acceso a Supabase ---------- */
 let sb=null,USER='';
+const chk=r=>{if(r.error)throw r.error;return r.data};
 const API={
-  async all(table,cols='*',order='id'){const out=[];for(let f=0;;f+=1000){const {data,error}=await sb.from(table).select(cols).order(order).range(f,f+999);if(error)throw error;out.push(...data);if(data.length<1000)break}return out},
-  async upsert(table,rows,onConflict){for(let i=0;i<rows.length;i+=500){const {error}=await sb.from(table).upsert(rows.slice(i,i+500),{onConflict});if(error)throw error}},
-  async insert(table,row){const {data,error}=await sb.from(table).insert(row).select('id').single();if(error)throw error;return data},
-  async list(table,cols,n){const {data,error}=await sb.from(table).select(cols).order('creado',{ascending:false}).limit(n);if(error)throw error;return data},
-  async one(table,id){const {data,error}=await sb.from(table).select('*').eq('id',id).single();if(error)throw error;return data}
+  /* trae de la base solo los registros de esos medidores / direcciones (el cruce lo hace la base) */
+  async find(meds,claves,soloDif,onProg){
+    const out=[],CH=4000,steps=Math.max(Math.ceil(meds.length/CH),claves?Math.ceil(claves.length/CH):0);
+    for(let s=0;s<steps;s++){
+      const m=meds.slice(s*CH,(s+1)*CH),c=claves?claves.slice(s*CH,(s+1)*CH):null;
+      for(let f=0;;f+=1000){const d=chk(await sb.rpc('buscar_dificultades',{meds:m,claves:c,solo_dif:soloDif}).range(f,f+999));out.push(...d);if(d.length<1000)break}
+      onProg&&onProg(s+1,steps)}
+    return out},
+  async upsert(rows,onProg){for(let i=0;i<rows.length;i+=500){chk(await sb.from('dificultades').upsert(rows.slice(i,i+500),{onConflict:'id'}));onProg&&onProg(Math.min(i+500,rows.length),rows.length)}},
+  async insert(table,row){return chk(await sb.from(table).insert(row).select('id').single())},
+  async list(table,cols,n){return chk(await sb.from(table).select(cols).order('creado',{ascending:false}).limit(n))},
+  async one(table,id){return chk(await sb.from(table).select('*').eq('id',id).single())},
+  async resumen(){return chk(await sb.rpc('resumen_base'))},
+  async page(f){return chk(await sb.from('dificultades').select('*').order('id').range(f,f+999))}
 };
 if(window.__MOCK_API)Object.assign(API,window.__MOCK_API);
 const fromDB=r=>({id:r.id,medidor:r.medidor||'',tipo:TIPOS[r.tipo]?r.tipo:'otro',sub:r.sub||'',desc:r.descripcion||'',codigo:r.codigo||'',fecha:r.fecha||'',op:r.operario||'',src:r.origen||'',
-  calle:r.calle||'',numero:r.numero||'',dir:r.direccion||'',entre:r.entre||'',localidad:r.localidad||'',partido:r.partido||'',lat:r.lat,lng:r.lng,geo:r.geo||null,
+  calle:r.calle||'',numero:r.numero||'',dir:r.direccion||'',entre:r.entre||'',localidad:r.localidad||'',partido:r.partido||'',lat:r.lat,lng:r.lng,geo:r.geo||null,addr_key:r.addr_key||'',
   estado:r.estado||'pendiente',cambiado:r.cambiado||'',hist:Array.isArray(r.hist)?r.hist:[],obs:r.obs||'',alta:r.alta});
 const toDB=p=>({id:p.id,medidor:p.medidor||null,tipo:p.tipo,sub:p.sub||null,descripcion:p.desc||null,codigo:p.codigo||null,fecha:p.fecha||null,operario:p.op||null,origen:p.src||null,
   calle:p.calle||null,numero:p.numero||null,direccion:p.dir||null,entre:p.entre||null,localidad:p.localidad||null,partido:p.partido||null,lat:p.lat??null,lng:p.lng??null,geo:p.geo||null,
-  estado:p.estado||'pendiente',cambiado:p.cambiado||null,hist:p.hist||[],obs:p.obs||null,alta:p.alta||new Date().toISOString(),actualizado:new Date().toISOString(),actualizado_por:USER||null});
-const errMsg=e=>{if(!e)return '';const a=[e.message||String(e)];if(e.details)a.push(e.details);if(e.hint)a.push('Sugerencia: '+e.hint);if(e.code)a.push('código '+e.code);return a.join(' · ')};
-let LASTERR='';
-async function save(pts){if(!pts.length)return true;const u=[...new Map(pts.map(p=>[p.id,p])).values()];try{await API.upsert('dificultades',u.map(toDB),'id');return true}catch(e){console.error(e);LASTERR=errMsg(e);toast('No se pudo guardar en la base: '+LASTERR,9000);return false}}
-const saveGeo=rows=>API.upsert('geocache',rows,'k').catch(e=>console.warn(e));
+  addr_key:addrKey(p)||null,estado:p.estado||'pendiente',cambiado:p.cambiado||null,hist:p.hist||[],obs:p.obs||null,alta:p.alta||new Date().toISOString(),actualizado:new Date().toISOString(),actualizado_por:USER||null});
 
-let P=[];const byId=new Map();const GEO=new Map();
-async function loadData(fit){
-  busy('Descargando datos de la base…');
-  try{const [rows,geo]=await Promise.all([API.all('dificultades'),API.all('geocache','*','k')]);
-    P=rows.map(fromDB);byId.clear();P.forEach(p=>{idx(p);byId.set(p.id,p)});GEO.clear();geo.forEach(g=>GEO.set(g.k,g));
-    refreshSelects();render(fit);drawLog();
-  }catch(e){console.error(e);toast('No se pudieron leer los datos: '+(e.message||e),8000)}
-  busy(null);
+/* ---------- normalización de direcciones ---------- */
+function cleanCalle(s){
+  let t=String(s||'').replace(/\uFFFD/g,'Ñ').replace(/\(.*?\)/g,' ').replace(/\(.*$/,' ');t=t.split(',')[0];
+  return t.replace(/\b(N\.DR|DR|DRA|GRL|GRAL|PRES|PTE|AV|AVDA|INT|ING|CNEL|TTE|CAP|SGTO|PBRO|GOB|CALLE)\b\.?/gi,' ').replace(/\s+/g,' ').trim();
 }
+const numKey=n=>String(n??'').replace(/\D/g,'').replace(/^0+/,'');
+const keyP=(calle,num,par)=>{const c=norm(cleanCalle(calle)),n=numKey(num),p=norm(partidoNom(par));return c&&n&&p?c+'|'+n+'|'+p:''};
+const keyL=(calle,num,loc)=>{const c=norm(cleanCalle(calle)),n=numKey(num),l=norm(loc);return c&&n&&l?c+'|'+n+'|L:'+l:''};
+const addrKey=p=>p.partido?keyP(p.calle||p.dir,p.numero,p.partido):keyL(p.calle||p.dir,p.numero,p.localidad);
 
-/* ---------- mapa ---------- */
-const map=L.map('map',{zoomControl:true}).setView([-34.66,-58.6],11);
-const canvas=L.canvas({padding:.5,tolerance:7});
-const BASES={calles:L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}),
-  sat:L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,attribution:'Imágenes © Esri'})};
-let baseAct='calles';BASES.calles.addTo(map);
-const MB=L.control({position:'topright'});MB.onAdd=()=>{const d=$('mapBtns');L.DomEvent.disableClickPropagation(d);return d};MB.addTo(map);
-const lay=L.layerGroup().addTo(map),cmpLay=L.layerGroup().addTo(map),allLay=L.layerGroup().addTo(map);
-let heat=null,heatOn=false,routeLine=null,meMarker=null,myPos=null,placing=null,dragMk=null,CMP=null;
-
-/* ---------- filtros ---------- */
-const DEF_T=()=>new Set(TK.filter(k=>k!=='directo'));
-const FIL={q:'',tipos:DEF_T(),estado:'pendiente',par:'',loc:'',op:'',src:'',ubi:'',des:'',has:'',rein:false,vis:false,ord:'fecha'};
-function pass(p,ignTipo){
-  const f=FIL;
-  if(!ignTipo&&!f.tipos.has(p.tipo))return false;
-  if(f.estado!=='todos'&&p.estado!==f.estado)return false;
-  if(f.par&&p.partido!==f.par)return false;
-  if(f.loc&&p.localidad!==f.loc)return false;
-  if(f.op&&p.op!==f.op)return false;
-  if(f.src&&p.src!==f.src)return false;
-  if(f.ubi){if(f.ubi==='sin'){if(p.lat!=null)return false}else if(f.ubi==='aprox'){if(p.geo!=='georef'&&p.geo!=='osm')return false}else if(p.geo!==f.ubi)return false}
-  if(f.des||f.has){const d=dLocal(p.fecha);if(f.des&&d<f.des)return false;if(f.has&&d>f.has)return false}
-  if(f.rein&&veces(p)<2)return false;
-  if(f.q&&!p._s.includes(f.q))return false;
-  if(f.vis){if(p.lat==null||!map.getBounds().contains([p.lat,p.lng]))return false}
-  return true;
-}
-const filtered=()=>P.filter(p=>pass(p));
-const idx=p=>{p._s=norm([p.medidor,p.dir,p.calle,p.localidad,p.partido,p.op,p.entre,p.desc].join(' '))};
-function fillSel(id,vals,cur,all){$(id).innerHTML=`<option value="">${all}</option>`+vals.map(v=>`<option${v===cur?' selected':''}>${esc(v)}</option>`).join('')}
-function refreshSelects(){
-  fillSel('fPar',uniq(P.map(p=>p.partido)),FIL.par,'Todos');
-  fillSel('fLoc',uniq(P.filter(p=>!FIL.par||p.partido===FIL.par).map(p=>p.localidad)),FIL.loc,'Todas');
-  fillSel('fOp',uniq(P.map(p=>p.op)),FIL.op,'Todos');
-  fillSel('fSrc',uniq(P.map(p=>p.src)),FIL.src,'Todos');
-}
-
-/* ---------- dibujo del histórico ---------- */
-function styleOf(p){
-  const c=TIPOS[p.tipo].c;
-  if(p.estado==='cambiado')return {renderer:canvas,radius:6,color:'#fff',weight:2,fillColor:'#9aa5b1',fillOpacity:.9};
-  const aprox=p.geo==='georef'||p.geo==='osm';
-  return {renderer:canvas,radius:veces(p)>1?9:7,color:aprox?c:'#fff',weight:aprox?3:2,fillColor:c,fillOpacity:aprox?.35:.95};
-}
-let lastF=[];
-function render(fit){
-  lay.clearLayers();
-  const F=filtered();lastF=F;
-  if(!CMP||CMP.hist)for(const p of F){if(p.lat==null)continue;const m=L.circleMarker([p.lat,p.lng],styleOf(p));m.on('click',()=>openPt(p));lay.addLayer(m)}
-  if(heatOn)drawHeat(CMP?cmpF().map(m=>({lat:m.t.lat??m.p.lat,lng:m.t.lng??m.p.lng})):F);
-  const cnt={};TK.forEach(k=>cnt[k]=0);P.filter(p=>pass(p,true)).forEach(p=>cnt[p.tipo]++);
-  $('chips').innerHTML=TK.filter(k=>cnt[k]||DIFS.has(k)).map(k=>`<button class="chip${FIL.tipos.has(k)?'':' off'}" data-t="${k}"><i style="background:${TIPOS[k].c}"></i>${TIPOS[k].n} <b>${cnt[k]}</b></button>`).join('');
-  if(CMP){drawCmp(fit);return}
-  cmpLay.clearLayers();allLay.clearLayers();
-  $('nLbl').textContent='casos';
-  $('nTot').textContent=F.length.toLocaleString('es-AR');
-  const sin=F.filter(p=>p.lat==null).length;
-  $('nSin').innerHTML=sin?`· <button class="lnk" id="verSin">${sin} sin ubicar</button>`:'';
-  drawList(F);
-  if(fit)fitTo(F);
-}
-function drawList(F){
-  if(!P.length){$('list').innerHTML=`<div id="empty"><b>La base todavía está vacía.</b><br><br>Tocá <b>Cargar al histórico</b> y elegí:<br>• el Excel <i>INFORME_UTILIZACION_COMUNICADO</i><br>• el CSV que exporta la app de relevamientos<br>• el respaldo .json de la versión anterior del mapa<br><br>Lo que cargues queda en la base y lo ven todos los supervisores.</div>`;return}
-  const L2=[...F];
-  if(FIL.ord==='veces')L2.sort((a,b)=>veces(b)-veces(a)||(b.fecha||'').localeCompare(a.fecha||''));
-  else if(FIL.ord==='dir')L2.sort((a,b)=>(a.partido+a.localidad+a.dir).localeCompare(b.partido+b.localidad+b.dir,'es'));
-  else L2.sort((a,b)=>(b.fecha||'').localeCompare(a.fecha||''));
-  const max=250;
-  $('list').innerHTML=L2.slice(0,max).map(p=>`<div class="it" data-id="${esc(p.id)}"><i style="background:${p.estado==='cambiado'?'#9aa5b1':TIPOS[p.tipo].c}"></i><div><div class="t">${esc(p.dir||'(sin dirección)')}</div><div class="s">Med. ${esc(p.medidor)} · ${esc(p.localidad)}${p.partido?', '+esc(p.partido):''}</div><div class="s">${esc(TIPOS[p.tipo].n)}${p.sub?' ('+esc(p.sub)+')':''} · ${fmtD(p.fecha)}${veces(p)>1?' · <b>'+veces(p)+' veces</b>':''}${p.estado==='cambiado'?' · cambiado':''}</div></div>${p.lat==null?`<button class="ub" data-ub="${esc(p.id)}">Ubicar</button>`:''}</div>`).join('')
-    +(L2.length>max?`<div class="more">Se muestran ${max} de ${L2.length.toLocaleString('es-AR')}. Usá la búsqueda o los filtros para acotar.</div>`:'')+(L2.length?'':'<div class="more">Ningún caso con estos filtros.</div>');
-}
-function fitTo(F){const pts=F.filter(p=>p.lat!=null).map(p=>[p.lat,p.lng]);if(pts.length)map.fitBounds(pts,{padding:[30,30],maxZoom:17})}
-function drawHeat(F){if(heat){map.removeLayer(heat);heat=null}if(!L.heatLayer)return;heat=L.heatLayer(F.filter(p=>p.lat!=null).map(p=>[p.lat,p.lng,1]),{radius:22,blur:18,maxZoom:15,minOpacity:.35}).addTo(map)}
-
-/* ---------- ficha de un punto ---------- */
-function openPt(p){
-  if(p.lat==null)return;
-  const c=TIPOS[p.tipo].c;const h=[...p.hist].sort((a,b)=>(b.f||'').localeCompare(a.f||''));
-  const div=document.createElement('div');div.className='pp';
-  div.innerHTML=`<h5><i style="background:${c}"></i>Medidor ${esc(p.medidor||'—')}</h5>
-  <span class="tg" style="background:${p.estado==='cambiado'?'#6c757d':c}">${esc(TIPOS[p.tipo].n)}${p.sub?' · '+esc(p.sub):''}</span>
-  <div><b>${esc(p.dir||'(sin dirección)')}</b></div>
-  <div class="l">${esc(p.localidad)}${p.partido?', '+esc(p.partido):''}</div>
-  ${p.entre?`<div class="l">Entre ${esc(title(p.entre))}</div>`:''}
-  <div class="l">${esc(p.desc)} · ${fmtDH(p.fecha)}</div>
-  <div class="l">${esc(p.op)} · ${esc(p.src)}</div>
-  ${p.obs?`<div class="l">Obs.: ${esc(p.obs)}</div>`:''}
-  <div class="l">Ubicación: ${esc(GEO_N[p.geo]||'')}</div>
-  ${p.estado==='cambiado'?`<div class="ok">Cambiado el ${fmtD(p.cambiado)}</div>`:''}
-  ${h.length>1?`<details><summary>Historial (${h.length})</summary><ul>${h.map(x=>`<li>${fmtD(x.f)} · ${esc(x.d)} · ${esc(x.op||'')}</li>`).join('')}</ul></details>`:''}
-  <div class="row"><a class="sv" href="${svURL(p)}" target="_blank" rel="noopener">Street View</a><a href="${mapsURL(p)}" target="_blank" rel="noopener">Google Maps</a><a href="${dirURL(p)}" target="_blank" rel="noopener">Cómo llegar</a></div>
-  <div class="row"><button data-a="est">${p.estado==='cambiado'?'Volver a pendiente':'Marcar cambiado'}</button><button data-a="mov">Corregir ubicación</button><button data-a="cop">Copiar datos</button></div>`;
-  div.addEventListener('click',async e=>{const a=e.target.dataset&&e.target.dataset.a;if(!a)return;
-    if(a==='est'){p.estado=p.estado==='cambiado'?'pendiente':'cambiado';if(p.estado==='cambiado')p.cambiado=new Date().toISOString();map.closePopup();render();if(await save([p]))toast(p.estado==='cambiado'?'Marcado como cambiado':'Vuelve a pendiente')}
-    if(a==='mov'){map.closePopup();startDrag(p)}
-    if(a==='cop'){const t=`Medidor ${p.medidor} - ${p.dir}, ${p.localidad}${p.partido?', '+p.partido:''} - ${TIPOS[p.tipo].n} - ${fmtD(p.fecha)} - ${svURL(p)}`;navigator.clipboard.writeText(t).then(()=>toast('Copiado'),()=>toast(t,8000))}
-  });
-  L.popup({maxWidth:320}).setLatLng([p.lat,p.lng]).setContent(div).openOn(map);
-}
-function startDrag(p){
-  if(dragMk)map.removeLayer(dragMk);
-  dragMk=L.marker([p.lat,p.lng],{draggable:true,icon:L.divIcon({className:'',html:'<div style="width:26px;height:26px;border-radius:50%;background:#f2b705;border:3px solid #12304a;box-shadow:0 2px 8px rgba(0,0,0,.4)"></div>',iconSize:[26,26],iconAnchor:[13,13]})}).addTo(map);
-  toast('Arrastrá el punto amarillo hasta la ubicación correcta y soltalo',5000);
-  dragMk.on('dragend',async()=>{const ll=dragMk.getLatLng();p.lat=ll.lat;p.lng=ll.lng;p.geo='manual';map.removeLayer(dragMk);dragMk=null;render();if(await save([p]))toast('Ubicación corregida')});
-}
-map.on('click',async e=>{
-  if(!placing)return;const p=byId.get(placing);placing=null;document.body.classList.remove('placing');
-  if(!p)return;p.lat=e.latlng.lat;p.lng=e.latlng.lng;p.geo='manual';render();openPt(p);if(await save([p]))toast('Ubicado: '+p.dir);
-});
-map.on('contextmenu',e=>{const p={lat:e.latlng.lat.toFixed(6),lng:e.latlng.lng.toFixed(6)};
-  L.popup().setLatLng(e.latlng).setContent(`<div class="pp"><div class="l">Punto del mapa</div><div class="row"><a class="sv" href="${svURL(p)}" target="_blank" rel="noopener">Street View acá</a><a href="${mapsURL(p)}" target="_blank" rel="noopener">Google Maps</a></div></div>`).openOn(map)});
-
-/* ---------- lectura de archivos (en segundo plano) ---------- */
+/* ---------- lectura de archivos ---------- */
 const SPEC=[
   ['med',['^MEDIDOR$','^(NRO|NUMERO|NO)\\.? ?(DE )?MEDIDOR$','^MEDIDOR(?!.*COLOC)']],
-  ['desc',['^DESCRIPCION TAREA$']],['cod',['^CODIGO TAREA$']],
-  ['fecha',['^FECHA DE REALIZADO$','^FECHA$']],
+  ['desc',['^DESCRIPCION TAREA$']],['cod',['^CODIGO TAREA$']],['fecha',['^FECHA DE REALIZADO$','^FECHA$']],
   ['calle',['^CALLE$']],['num',['^NUMERO$','^ALTURA$','^NRO$']],['dir',['^DIRECCION$','DOMICILIO']],['entre',['^ENTRE CALLES$']],
   ['loc',['^LOCALIDAD$','^ZONA$','^BARRIO$']],['par',['^PARTIDO$','^MUNICIPIO$']],
   ['op',['^OPERARIO$','RELEVADOR','^USUARIO$','INSPECTOR']],['obs',['^OBSERVACION','^OBS$']],
@@ -502,14 +366,6 @@ function clsTxt(t){const n=norm(t);
 }
 const isOk=d=>{const n=norm(d);return /(^|\s)(SE CAMBIO|CAMBIO CON|CAMBIO DE MEDIDOR)/.test(n)&&!/NO SE/.test(n)};
 const isDif=d=>{const n=norm(d);return !isOk(d)&&/INTERNO|TAPIAD|REJA/.test(n)};
-function cleanCalle(s){
-  let t=String(s||'').replace(/\uFFFD/g,'Ñ').replace(/\(.*?\)/g,' ').replace(/\(.*$/,' ');
-  const persona=/,/.test(t);t=t.split(',')[0];
-  t=t.replace(/\b(N\.DR|DR|DRA|GRL|GRAL|PRES|PTE|AV|AVDA|INT|ING|CNEL|TTE|CAP|SGTO|PBRO|GOB|CALLE)\b\.?/gi,' ').replace(/\s+/g,' ').trim();
-  let alt=null;const w=t.split(' ');if(persona&&w.length>=2)alt=[...w.slice(1),w[0]].join(' ');
-  return {c:t,alt};
-}
-const akey=(calle,num,par)=>{const c=norm(cleanCalle(calle).c),n=String(num??'').replace(/\D/g,'').replace(/^0+/,'');return c&&n?c+'|'+n+'|'+norm(partidoNom(par)):''};
 function latlng(r){const la=parseFloat(String(g(r,'lat')).replace(',','.')),ln=parseFloat(String(g(r,'lng')).replace(',','.'));return isFinite(la)&&isFinite(ln)&&inAMBA(la,ln)?[la,ln]:null}
 function baseRow(r){
   const med=String(g(r,'med')).replace(/\.0+$/,'').trim();
@@ -518,275 +374,230 @@ function baseRow(r){
   if(dir&&!calle){const m=String(dir).match(/^(.*?)[\s,]+(\d+)\b/);if(m){calle=m[1];num=m[2]}else calle=dir}
   return {med,calle:String(calle),num,dir:String(dir),loc:title(g(r,'loc')),par:partidoNom(g(r,'par'))};
 }
+
+/* ---------- carga a la base ---------- */
 function buildEvents(T,kind,sel){
   const ev=[],src=kind==='comunicados'?'Comunicados':kind==='relevamiento'?'Relevamiento':'Planilla';
   for(const r of T.rows){
-    const b=baseRow(r),ll=kind==='relevamiento'||kind==='generico'?latlng(r):null;
-    const e={id:b.med?'M'+b.med:'X'+norm(b.dir+b.loc),medidor:b.med,calle:b.calle,numero:b.num,dir:b.dir,entre:g(r,'entre'),localidad:b.loc,partido:b.par,
+    const b=baseRow(r);if(!b.med)continue;
+    const ll=kind==='comunicados'?null:latlng(r);
+    const e={id:'M'+b.med,medidor:b.med,calle:b.calle,numero:b.num,dir:b.dir,entre:g(r,'entre'),localidad:b.loc,partido:b.par,
       f:toISO(g(r,'fecha')),op:title(g(r,'op')),src,obs:kind==='comunicados'?'':g(r,'obs'),lat:ll?ll[0]:null,lng:ll?ll[1]:null,codigo:g(r,'cod')};
     if(kind==='comunicados'){const d=g(r,'desc');e.desc=d;if(sel.has(d)){[e.tipo,e.sub]=clsTxt(d);ev.push(e)}else if(isOk(d)){e.ok=true;ev.push(e)}}
     else{const v=String(g(r,'est'));
       if(isOk(v)){e.ok=true;e.desc=title(v);ev.push(e);continue}
       if(!sel.has(v||VACIO))continue;
-      if(kind==='relevamiento'){if(!v){e.tipo='directo';e.sub='';e.desc='Relevado: cambio directo'}else{[e.tipo,e.sub]=clsTxt(v);e.desc='Relevado: '+title(v)}}
-      else{if(!v)continue;[e.tipo,e.sub]=clsTxt(v);e.desc=title(v)}
+      if(kind==='relevamiento'&&!v){e.tipo='directo';e.sub='';e.desc='Relevado: cambio directo'}
+      else{[e.tipo,e.sub]=clsTxt(v);e.desc=(kind==='relevamiento'?'Relevado: ':'')+title(v)}
       ev.push(e)}
   }
   return ev;
 }
 function addHist(p,e){const k=(e.f||'')+'|'+norm(e.desc)+'|'+e.src;if(p.hist.some(h=>h.k===k))return false;p.hist.push({k,f:e.f,d:e.desc,op:e.op,src:e.src,ok:!!e.ok});return true}
-function applyEvents(evs){
-  let nuevos=0,act=0,camb=0;const touched=new Map();
+function applyEvents(evs,byId){
+  let nuevos=0,act=0,camb=0;const touched=new Map(),created=new Set();
   for(const e of evs){let p=byId.get(e.id);
     if(e.ok){if(p&&p.estado!=='cambiado'&&(e.f||'')>=(p.fecha||'')&&addHist(p,e)){p.estado='cambiado';p.cambiado=e.f;touched.set(p.id,p);camb++}continue}
     let nuevo=false;
-    if(!p){p={id:e.id,medidor:e.medidor,calle:'',numero:'',dir:'',entre:'',localidad:'',partido:'',tipo:e.tipo,sub:e.sub,desc:e.desc,codigo:e.codigo,fecha:'',op:e.op,src:e.src,obs:'',lat:null,lng:null,geo:null,estado:'pendiente',cambiado:'',hist:[],alta:new Date().toISOString()};P.push(p);byId.set(p.id,p);nuevo=true;nuevos++}
+    if(!p){p={id:e.id,medidor:e.medidor,calle:'',numero:'',dir:'',entre:'',localidad:'',partido:'',tipo:e.tipo,sub:e.sub,desc:e.desc,codigo:e.codigo,fecha:'',op:e.op,src:e.src,obs:'',lat:null,lng:null,geo:null,estado:'pendiente',cambiado:'',hist:[],alta:new Date().toISOString()};byId.set(p.id,p);created.add(p.id);nuevo=true;nuevos++}
     if(!addHist(p,e)&&!nuevo)continue;
-    if(!nuevo)act++;
+    if(!nuevo&&!created.has(p.id)&&!touched.has(p.id))act++;
     for(const k of['calle','numero','dir','entre','localidad','partido','obs'])if(!p[k]&&e[k])p[k]=e[k];
     const newer=!p.fecha||(e.f||'')>=p.fecha;
     if(newer){Object.assign(p,{tipo:e.tipo,sub:e.sub,desc:e.desc,codigo:e.codigo,fecha:e.f,op:e.op,src:e.src});
       if(p.estado==='cambiado'&&e.tipo!=='directo'&&(e.f||'')>(p.cambiado||''))p.estado='pendiente'}
     if(e.lat!=null&&p.geo!=='manual'&&(p.geo!=='gps'||newer)){p.lat=e.lat;p.lng=e.lng;p.geo='gps'}
-    idx(p);touched.set(p.id,p);
+    touched.set(p.id,p);
   }
   return {nuevos,act,camb,touched:[...touched.values()]};
 }
-function inferPartidos(pts){
-  const locMap=new Map();for(const p of P)if(p.partido&&p.localidad)locMap.set(norm(p.localidad),p.partido);
-  const ref=P.filter(p=>p.partido&&p.lat!=null);const ch=[];
-  for(const p of pts){if(p.partido)continue;let v=locMap.get(norm(p.localidad));
-    if(!v&&p.lat!=null){let best=1e9;for(const q of ref){const d=(q.lat-p.lat)**2+(q.lng-p.lng)**2;if(d<best){best=d;v=q.partido}}if(best>0.0004)v=''}
-    if(v){p.partido=v;idx(p);ch.push(p)}}
-  return ch;
-}
-
-/* ---------- carga al histórico ---------- */
 const queue=[];let working=false;
 $('fileIn').addEventListener('change',e=>{queue.push(...e.target.files);e.target.value='';nextFile()});
 async function nextFile(){if(working||!queue.length)return;working=true;const f=queue.shift();
-  try{if(/\.json$/i.test(f.name))await importBackup(f);else await importTable(f)}catch(err){console.error(err);busy(null);toast('No se pudo leer '+f.name+': '+(err.message||err),7000);working=false;nextFile()}}
+  try{await importTable(f)}catch(err){console.error(err);busy(null);openDlg('No se pudo cargar',`<p>${esc(f.name)}</p><p class="note">${esc(errMsg(err))}</p>`,done)}}
 function done(){working=false;nextFile()}
 async function importTable(f){
   busy('Leyendo '+f.name+'…');const T=await readFileBg(f);busy(null);
   const kind=kindOf(T);
-  if(kind==='pendientes'){openDlg('Este archivo es de tareas recibidas',`<p><b>${esc(f.name)}</b> parece un archivo de pendientes. Esos archivos no se cargan al histórico: se usan con <b>Comparar archivo</b>.</p><div class="acts"><button class="btn pri" id="toCmp">Compararlo ahora</button></div>`,done);
-    $('toCmp').onclick=()=>{closeDlg();runCompare(f.name,T)};return}
-  if(!kind){openDlg('Archivo no reconocido',`<p>No encontré las columnas esperadas en <b>${esc(f.name)}</b>.</p><p>Necesito una columna <b>MEDIDOR</b> y, además, <b>DESCRIPCION TAREA</b> (comunicados) o <b>lat/lng</b> (relevamientos).</p><p class="l">Columnas: ${esc(T.H.filter(Boolean).join(', '))}</p>`,done);return}
-  if(kind==='comunicados'){
-    const cnt=new Map();for(const r of T.rows){const d=g(r,'desc');if(d)cnt.set(d,(cnt.get(d)||0)+1)}
-    const arr=[...cnt.entries()].filter(([d])=>!isOk(d)).sort((a,b)=>(isDif(b[0])-isDif(a[0]))||b[1]-a[1]);
-    const okN=[...cnt.entries()].filter(([d])=>isOk(d)).reduce((s,x)=>s+x[1],0);
-    openDlg('Cargar informe de comunicados',`<p><b>${esc(f.name)}</b> · ${T.rows.length.toLocaleString('es-AR')} filas.</p>
-      <p>Elegí qué resultados van a la base. Por defecto están marcadas las dificultades (interno, reja, tapiado).</p>
-      <div id="dl">${arr.map(([d,n],i)=>`<label class="desc-row"><input type="checkbox" value="${i}" ${isDif(d)?'checked':''}><span>${esc(d)}</span><em>${n}</em></label>`).join('')}</div>
-      <p class="note" style="margin-top:12px">Los ${okN.toLocaleString('es-AR')} cambios realizados del archivo marcan como <b>cambiado</b> cualquier medidor que ya esté en la base con fecha anterior.</p>
-      <div class="acts"><button class="btn pri" id="goImp">Cargar a la base</button><button class="btn" id="noImp">Cancelar</button></div>`,done);
-    $('noImp').onclick=closeDlg;
-    $('goImp').onclick=()=>{const sel=new Set([...$('dl').querySelectorAll('input:checked')].map(i=>arr[+i.value][0]));dlgCb=null;closeDlg();finishImport(f,T,kind,sel)};
-  }else{
-    const cnt=new Map();for(const r of T.rows){const v=String(g(r,'est'));if(isOk(v))continue;const k=v||VACIO;cnt.set(k,(cnt.get(k)||0)+1)}
-    const tip=k=>k===VACIO?(kind==='relevamiento'?'directo':'otro'):clsTxt(k)[0];
-    const arr=[...cnt.entries()].sort((a,b)=>(DIFS.has(tip(b[0]))-DIFS.has(tip(a[0])))||b[1]-a[1]);
-    const colName=has(T,'est')?T.H[T.idx.est]:'(ninguna)';
-    openDlg(kind==='relevamiento'?'Cargar relevamiento':'Cargar planilla',`<p><b>${esc(f.name)}</b> · ${T.rows.length.toLocaleString('es-AR')} filas · resultado tomado de la columna <b>${esc(colName)}</b>.</p>
-      <p>Elegí qué va a la base. Por defecto solo las dificultades${kind==='relevamiento'?' y los cambios directos relevados':''}; lo que figura como <b>Otro</b> queda afuera salvo que lo marques.</p>
-      <div id="dl">${arr.map(([d,n],i)=>{const t=tip(d);return `<label class="desc-row"><input type="checkbox" value="${i}" ${DIFS.has(t)||(t==='directo'&&kind==='relevamiento')?'checked':''}><span>${esc(d)} <em>→ ${esc(TIPOS[t].n)}</em></span><em>${n}</em></label>`}).join('')||'<p>No encontré resultados en el archivo.</p>'}</div>
-      <div class="acts"><button class="btn pri" id="goImp">Cargar a la base</button><button class="btn" id="noImp">Cancelar</button></div>`,done);
-    $('noImp').onclick=closeDlg;
-    $('goImp').onclick=()=>{const sel=new Set([...$('dl').querySelectorAll('input:checked')].map(i=>arr[+i.value][0]));if(!sel.size)return toast('No marcaste nada para cargar');dlgCb=null;closeDlg();finishImport(f,T,kind,sel)};
-  }
+  if(kind==='pendientes'){openDlg('Este archivo es de tareas recibidas',`<p><b>${esc(f.name)}</b> es un archivo de pendientes. Esos archivos no se cargan a la base: se comparan con ella.</p><div class="acts"><button class="btn pri" id="toCmp">Compararlo ahora</button></div>`,done);
+    $('toCmp').onclick=()=>{dlgCb=null;closeDlg();done();runCompare(f.name,T)};return}
+  if(!kind||!has(T,'med')){openDlg('Archivo no reconocido',`<p>No encontré las columnas esperadas en <b>${esc(f.name)}</b>.</p><p>Necesito una columna <b>MEDIDOR</b> y, además, <b>DESCRIPCION TAREA</b> (comunicados), <b>lat/lng</b> (relevamientos) o una columna de resultado (Reja, Resultado, Estado).</p><p class="l">Columnas: ${esc(T.H.filter(Boolean).join(', '))}</p>`,done);return}
+  let arr,tipOf,okN=0;const cnt=new Map();
+  if(kind==='comunicados'){for(const r of T.rows){const d=g(r,'desc');if(!d)continue;if(isOk(d)){okN++;continue}cnt.set(d,(cnt.get(d)||0)+1)}tipOf=d=>clsTxt(d)[0]}
+  else{for(const r of T.rows){const v=String(g(r,'est'));if(isOk(v)){okN++;continue}const k=v||VACIO;cnt.set(k,(cnt.get(k)||0)+1)}tipOf=k=>k===VACIO?(kind==='relevamiento'?'directo':'otro'):clsTxt(k)[0]}
+  arr=[...cnt.entries()].sort((a,b)=>(DIFS.has(tipOf(b[0]))-DIFS.has(tipOf(a[0])))||b[1]-a[1]);
+  const colName=kind==='comunicados'?'DESCRIPCION TAREA':has(T,'est')?T.H[T.idx.est]:'(ninguna)';
+  const def=d=>{const t=tipOf(d);return kind==='comunicados'?isDif(d):(DIFS.has(t)||(t==='directo'&&kind==='relevamiento'))};
+  openDlg('Cargar a la base',`<p><b>${esc(f.name)}</b> · ${T.rows.length.toLocaleString('es-AR')} filas · resultado tomado de <b>${esc(colName)}</b>.</p>
+    <p>Elegí qué va a la base. Vienen marcadas las dificultades; lo que no es dificultad queda afuera salvo que lo marques.</p>
+    <div id="dl">${arr.map(([d,n],i)=>`<label class="desc-row"><input type="checkbox" value="${i}" ${def(d)?'checked':''}><span>${esc(d)} <em>→ ${esc(TIPOS[tipOf(d)].n)}</em></span><em>${n.toLocaleString('es-AR')}</em></label>`).join('')||'<p>No encontré resultados en el archivo.</p>'}</div>
+    ${okN?`<p class="note" style="margin-top:12px">Los ${okN.toLocaleString('es-AR')} cambios realizados del archivo marcan como <b>cambiado</b> los medidores que ya estén en la base con fecha anterior.</p>`:''}
+    <div class="acts"><button class="btn pri" id="goImp">Cargar a la base</button><button class="btn" id="noImp">Cancelar</button></div>`,done);
+  $('noImp').onclick=closeDlg;
+  $('goImp').onclick=()=>{const sel=new Set([...$('dl').querySelectorAll('input:checked')].map(i=>arr[+i.value][0]));if(!sel.size&&!okN)return toast('No marcaste nada para cargar');dlgCb=null;closeDlg();finishImport(f,T,kind,sel)};
 }
 async function finishImport(f,T,kind,sel){
-  busy('Actualizando la base…');
-  await loadData(false); /* se trae lo último antes de combinar, por si otro supervisor cargó algo */
-  busy('Guardando en la base…');
-  const r=applyEvents(buildEvents(T,kind,sel));const inf=inferPartidos(r.touched);
-  const ok=await save([...new Set([...r.touched,...inf])]);
-  if(ok)await API.insert('cargas',{archivo:f.name,tipo:kind,nuevos:r.nuevos,actualizados:r.act,cambiados:r.camb,usuario:USER}).catch(e=>console.warn(e));
-  busy(null);refreshSelects();render(true);drawLog();
-  const sin=r.touched.filter(p=>p.lat==null).length;
-  openDlg(ok?'Carga lista':'La carga no se guardó',`<div class="kpis"><div class="kpi"><b>${r.nuevos}</b><span>casos nuevos</span></div><div class="kpi"><b>${r.act}</b><span>ya estaban y se actualizaron</span></div><div class="kpi"><b>${r.camb}</b><span>marcados como cambiados</span></div><div class="kpi"><b>${sin}</b><span>a ubicar por dirección</span></div></div>
-    ${ok?'':`<p class="note">Hubo un error al escribir en la base, así que no quedó nada guardado. Mensaje de Supabase:<br><b>${esc(LASTERR)}</b><br>Probá <b>Usuario → Probar conexión</b> para ver qué tabla falla.</p>`}
-    ${sin?'<p>Las direcciones sin coordenadas se ubican en segundo plano (arriba ves el avance). Podés seguir usando el mapa.</p>':''}
-    <div class="acts"><button class="btn pri" id="okImp">Ver en el mapa</button></div>`,()=>{done();geocodeMissing()});
+  let ok=true,err='',r={nuevos:0,act:0,camb:0,touched:[]};
+  try{
+    const evs=buildEvents(T,kind,sel);T.rows=null;
+    const meds=[...new Set(evs.map(e=>e.medidor))];
+    busy('Buscando en la base los medidores del archivo…');
+    const ex=await API.find(meds,null,false,(a,b)=>busy('Buscando en la base…',a,b));
+    const byId=new Map(ex.map(x=>{const p=fromDB(x);return[p.id,p]}));
+    r=applyEvents(evs,byId);
+    busy('Guardando…',0,r.touched.length);await tick();
+    await API.upsert(r.touched.map(toDB),(a,b)=>busy('Guardando en la base…',a,b));
+    await API.insert('cargas',{archivo:f.name,tipo:kind,nuevos:r.nuevos,actualizados:r.act,cambiados:r.camb,usuario:USER}).catch(e=>console.warn(e));
+  }catch(e){console.error(e);ok=false;err=errMsg(e)}
+  busy(null);loadBase();
+  openDlg(ok?'Carga lista':'La carga no se guardó',`<div class="kpis"><div class="kpi"><b>${r.nuevos.toLocaleString('es-AR')}</b><span>medidores nuevos</span></div><div class="kpi"><b>${r.act.toLocaleString('es-AR')}</b><span>ya estaban y se actualizaron</span></div><div class="kpi"><b>${r.camb.toLocaleString('es-AR')}</b><span>marcados como cambiados</span></div></div>
+    ${ok?'':`<p class="note">Hubo un error al escribir en la base. Mensaje de Supabase:<br><b>${esc(err)}</b><br>Probá <b>Usuario → Probar conexión</b>. Podés volver a cargar el archivo: no se duplica nada.</p>`}
+    <div class="acts"><button class="btn pri" id="okImp">Listo</button></div>`,done);
   $('okImp').onclick=closeDlg;
 }
-async function importBackup(f){
-  const j=JSON.parse(await f.text());if(!j||!Array.isArray(j.pts))throw new Error('no es un respaldo del mapa');
-  busy('Combinando el respaldo con la base…');await loadData(false);
-  let n=0,m=0;const ch=[];
-  for(const q0 of j.pts){const q=q0.descripcion!==undefined?fromDB(q0):{...q0,hist:Array.isArray(q0.hist)?q0.hist:[]};const p=byId.get(q.id);
-    if(!p){idx(q);P.push(q);byId.set(q.id,q);ch.push(q);n++;continue}
-    for(const h of q.hist)if(!p.hist.some(x=>x.k===h.k))p.hist.push(h);
-    if((q.fecha||'')>(p.fecha||''))for(const k of['tipo','sub','desc','codigo','fecha','op','src','estado','cambiado'])p[k]=q[k];
-    if(q.geo==='manual'||(p.lat==null&&q.lat!=null)){p.lat=q.lat;p.lng=q.lng;p.geo=q.geo}
-    idx(p);ch.push(p);m++}
-  const ok=await save(ch);
-  const geo=(j.geo||[]).filter(x=>x&&x.k&&!GEO.has(x.k)).map(x=>({k:x.k,lat:x.lat??null,lng:x.lng??null,how:x.how||null,fail:x.fail||0}));geo.forEach(x=>GEO.set(x.k,x));if(geo.length)await saveGeo(geo);
-  if(ok)await API.insert('cargas',{archivo:f.name,tipo:'respaldo',nuevos:n,actualizados:m,cambiados:0,usuario:USER}).catch(()=>{});
-  busy(null);refreshSelects();render(true);drawLog();toast(ok?`Respaldo cargado: ${n} nuevos, ${m} combinados`:'No se pudo guardar el respaldo',6000);done();
-}
-async function drawLog(){try{const c=await API.list('cargas','archivo,tipo,nuevos,actualizados,cambiados,usuario,creado',8);
-  $('log').innerHTML=c.length?'<b>Últimas cargas</b><br>'+c.map(i=>`${fmtDH(i.creado)} · ${esc(i.archivo)} · +${i.nuevos} nuevos, ${i.actualizados} act., ${i.cambiados} cambiados${i.usuario?' · '+esc(i.usuario.split('@')[0]):''}`).join('<br>'):''}catch(e){console.warn(e)}}
 
-/* ---------- ubicación de direcciones ---------- */
-const GEOREF='https://apis.datos.gob.ar/georef/api/direcciones';
-let geoRun=null;
-const gkey=p=>norm(cleanCalle(p.calle||p.dir).c)+'|'+norm(p.numero)+'|'+norm(p.partido||p.localidad);
-const newGeo=[];
-function assignGeo(G,la,ln,how){for(const p of G.pts){if(p.lat!=null)continue;p.lat=la;p.lng=ln;p.geo=how}const x={k:G.k,lat:la,lng:ln,how,fail:0};GEO.set(G.k,x);newGeo.push(x)}
-async function georefBatch(items,useAlt){
-  const body={direcciones:items.map(G=>{const o={direccion:((useAlt?G.alt:G.c)+' '+(G.num||'')).trim(),provincia:'06',max:1};if(G.dep)o.departamento=G.dep;return o})};
-  const r=await fetch(GEOREF,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
-  if(!r.ok)throw new Error('georef '+r.status);
-  const j=await r.json();
-  (j.resultados||[]).forEach((res,i)=>{const d=res&&res.direcciones&&res.direcciones[0];const u=d&&d.ubicacion;const la=u&&(u.lat??u.latitud),ln=u&&(u.lon??u.longitud);if(la!=null&&ln!=null&&inAMBA(la,ln))assignGeo(items[i],la,ln,'georef')});
+/* ---------- panel de la base ---------- */
+async function loadBase(){
+  try{const rs=await API.resumen();const by={};let tot=0;
+    rs.forEach(x=>{const t=TIPOS[x.tipo]?x.tipo:'otro';by[t]=by[t]||{p:0,c:0};by[t][x.estado==='cambiado'?'c':'p']+=+x.cantidad;tot+=+x.cantidad});
+    $('baseBox').innerHTML=tot?`<div class="tot">${tot.toLocaleString('es-AR')}</div><div class="l">medidores registrados</div>
+      <div class="trow"><span></span><span class="l">Tipo</span><em>pend.</em><em>cambiados</em>${TK.filter(k=>by[k]).map(k=>`<i style="background:${TIPOS[k].c}"></i><span>${TIPOS[k].n}</span><b>${by[k].p.toLocaleString('es-AR')}</b><em>${by[k].c.toLocaleString('es-AR')}</em>`).join('')}</div>`
+      :'<p>La base está vacía. Tocá <b>Cargar a la base</b> y elegí el informe de comunicados o el CSV de relevamientos.</p>';
+  }catch(e){console.warn(e);$('baseBox').innerHTML=`<p class="note">No se pudieron leer los totales: ${esc(errMsg(e))}<br>Probá <b>Usuario → Probar conexión</b>.</p>`}
+  try{const c=await API.list('cargas','archivo,tipo,nuevos,actualizados,cambiados,usuario,creado',6);
+    $('log').innerHTML=c.length?c.map(i=>`<div>${fmtDH(i.creado)} · <b>${esc(i.archivo)}</b><br>+${(i.nuevos||0).toLocaleString('es-AR')} nuevos · ${(i.actualizados||0).toLocaleString('es-AR')} act. · ${(i.cambiados||0).toLocaleString('es-AR')} cambiados${i.usuario?' · '+esc(i.usuario.split('@')[0]):''}</div>`).join(''):'Sin cargas todavía.'}catch(e){$('log').textContent='—'}
 }
-async function nomi(q){
-  const r=await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=ar&viewbox=-60.8,-33.4,-57.5,-35.6&bounded=1&q='+encodeURIComponent(q),{headers:{'Accept-Language':'es'}});
-  if(!r.ok)throw new Error('osm '+r.status);const j=await r.json();if(j&&j[0]){const la=+j[0].lat,ln=+j[0].lon;if(inAMBA(la,ln))return[la,ln]}return null;
-}
-async function geocodeMissing(){
-  if(geoRun)return;
-  const todo=P.filter(p=>p.lat==null&&(p.calle||p.dir));if(!todo.length)return;
-  const groups=new Map(),cached=[];
-  for(const p of todo){const k=gkey(p),x=GEO.get(k);
-    if(x&&x.lat!=null){p.lat=x.lat;p.lng=x.lng;p.geo=x.how;cached.push(p);continue}
-    if(x&&x.fail>=2)continue;
-    if(!groups.has(k)){const cc=cleanCalle(p.calle||p.dir);groups.set(k,{k,pts:[],c:cc.c,alt:cc.alt,num:p.numero&&p.numero!=='0'?p.numero:'',dep:p.partido,loc:p.localidad})}
-    groups.get(k).pts.push(p)}
-  if(cached.length){await save(cached);render()}
-  const G=[...groups.values()];if(!G.length)return;
-  geoRun={stop:false};
-  const prog=t=>busy(`${t} ${G.filter(x=>x.pts[0].lat!=null).length}/${G.length}`,G.filter(x=>x.done||x.pts[0].lat!=null).length,G.length,true);
-  let ok=true;
-  for(const useAlt of[false,true]){
-    const pend=G.filter(x=>x.pts[0].lat==null&&(!useAlt||x.alt));
-    for(let i=0;i<pend.length&&ok&&!geoRun.stop;i+=50){
-      const ch=pend.slice(i,i+50);try{await georefBatch(ch,useAlt)}catch(e){console.warn(e);ok=false}
-      prog('Ubicando direcciones');await save(ch.flatMap(x=>x.pts).filter(p=>p.lat!=null));render()}
-  }
-  for(const x of G.filter(x=>x.pts[0].lat==null)){if(geoRun.stop)break;
-    const qs=[`${x.c} ${x.num}, ${x.loc}, ${x.dep}, Buenos Aires`];if(x.alt)qs.push(`${x.alt} ${x.num}, ${x.loc}, ${x.dep}, Buenos Aires`);qs.push(`${x.c} ${x.num}, ${x.dep||x.loc}, Buenos Aires`);
-    let hit=null;for(const q of qs){if(geoRun.stop)break;try{hit=await nomi(q.replace(/\s+,/g,','))}catch(e){console.warn(e)}await sleep(1100);if(hit)break}
-    if(hit){assignGeo(x,hit[0],hit[1],'osm');await save(x.pts);render()}else{const o=GEO.get(x.k);const y={k:x.k,lat:null,lng:null,how:null,fail:((o&&o.fail)||0)+1};GEO.set(x.k,y);newGeo.push(y)}
-    x.done=true;prog('Buscando las que faltan')}
-  if(newGeo.length)await saveGeo(newGeo.splice(0));
-  busy(null);geoRun=null;render();
-  const sin=P.filter(p=>p.lat==null).length;
-  toast(sin?`Listo. Quedan ${sin} sin ubicar: tocá "Ubicar" en la lista y después el mapa.`:'Todas las direcciones quedaron ubicadas',6000);
-}
-$('busyStop').onclick=()=>{if(geoRun)geoRun.stop=true};
+$('refBase').onclick=loadBase;
 
-/* ---------- comparación con archivo de tareas recibidas ---------- */
+/* ---------- mapa (solo para el resultado de la comparación) ---------- */
+const map=L.map('map',{zoomControl:true}).setView([-34.62,-58.6],10);
+const canvas=L.canvas({padding:.5,tolerance:7});
+const BASES={calles:L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}),
+  sat:L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,attribution:'Imágenes © Esri'})};
+let baseAct='calles';BASES.calles.addTo(map);
+const MB=L.control({position:'topright'});MB.onAdd=()=>{const d=$('mapBtns');L.DomEvent.disableClickPropagation(d);return d};MB.addTo(map);
+const cmpLay=L.layerGroup().addTo(map),allLay=L.layerGroup().addTo(map);
+let heat=null,heatOn=false,allOn=false,meMarker=null,CMP=null;
+
+/* ---------- comparación ---------- */
+const FIL={q:'',tipos:new Set(['interno','reja','tapiado']),prog:'',zona:'',par:'',how:'',rev:false};
 const revisar=m=>m.p.tipo==='reja'&&!/REJA/.test(norm(m.t.prog+' '+m.t.trab));
 $('cmpIn').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
-  try{busy('Leyendo '+f.name+' (solo las columnas necesarias)…');const T=await readFileBg(f);busy(null);runCompare(f.name,T)}catch(err){console.error(err);busy(null);toast('No se pudo leer el archivo: '+(err.message||err),7000)}});
+  try{busy('Leyendo '+f.name+' (solo las columnas necesarias)…');const T=await readFileBg(f);busy(null);runCompare(f.name,T)}catch(err){console.error(err);busy(null);toast('No se pudo leer el archivo: '+errMsg(err),8000)}});
 async function runCompare(name,T){
   if(!has(T,'med'))return openDlg('Archivo no reconocido',`<p>No encontré la columna <b>Medidor</b> en ${esc(name)}.</p>`);
-  busy('Cruzando con la base…');await loadData(false);
-  if(!P.some(p=>DIFS.has(p.tipo))){busy(null);return toast('La base no tiene dificultades cargadas todavía',6000)}
-  const byMed=new Map(),byAddr=new Map();
-  for(const p of P){if(!DIFS.has(p.tipo))continue;if(p.medidor)byMed.set(p.medidor,p);const k=akey(p.calle||p.dir,p.numero,p.partido);if(k&&!byAddr.has(k))byAddr.set(k,p)}
-  const tasks=[],matches=[],fixed=[];
-  T.rows.forEach((r,i)=>{
-    const b=baseRow(r),ll=latlng(r);
+  const tasks=[],meds=new Set(),keys=new Set();
+  for(const r of T.rows){const b=baseRow(r),ll=latlng(r);
     let emi=g(r,'emi'),vto=g(r,'vto');if(emi instanceof Date)emi=fmtD(emi.toISOString());if(vto instanceof Date)vto=fmtD(vto.toISOString());
-    const t={med:b.med,dir:b.dir,loc:b.loc,par:b.par,lat:ll?ll[0]:null,lng:ll?ll[1]:null,sgc:g(r,'sgc'),contrato:g(r,'contrato'),prog:g(r,'prog'),trab:g(r,'trab'),emi,est:g(r,'est'),vto,vis:g(r,'vis'),op:title(g(r,'op')),zona:g(r,'zona')};
-    tasks.push({lat:t.lat,lng:t.lng,med:t.med,dir:t.dir,loc:t.loc,par:t.par,prog:t.prog,sgc:t.sgc,op:t.op,vto:t.vto,est:t.est});
-    let p=b.med&&byMed.get(b.med),how='Mismo medidor';
-    if(!p){const k=akey(b.calle,b.num,b.par);p=k&&byAddr.get(k);how='Misma dirección'}
-    if(!p)return;
-    matches.push({t,how,p:snap(p)});
-    if(how==='Mismo medidor'&&ll&&p.geo!=='gps'&&p.geo!=='manual'&&p.geo!=='archivo'){p.lat=ll[0];p.lng=ll[1];p.geo='archivo';fixed.push(p)}
-  });
+    const t={med:b.med,dir:b.dir,loc:b.loc,par:b.par,lat:ll?ll[0]:null,lng:ll?ll[1]:null,sgc:g(r,'sgc'),contrato:g(r,'contrato'),prog:g(r,'prog'),trab:g(r,'trab'),emi,est:g(r,'est'),vto,vis:g(r,'vis'),op:title(g(r,'op')),zona:g(r,'zona'),
+      kp:keyP(b.calle,b.num,b.par),kl:keyL(b.calle,b.num,b.loc)};
+    tasks.push(t);if(t.med)meds.add(t.med);if(t.kp)keys.add(t.kp);if(t.kl)keys.add(t.kl)}
   T.rows=null;
-  if(fixed.length)await save(fixed);
-  const nm=matches.filter(m=>m.how==='Mismo medidor').length;
-  busy('Guardando el resultado…');
-  startCmp({id:null,name,recibidas:tasks.length,tasks,matches,fixed:fixed.length,fecha:new Date().toISOString(),usuario:USER});
-  await saveCmp();busy(null);
+  let rows;
+  try{rows=await API.find([...meds],[...keys],true,(a,b)=>busy('Cruzando con la base…',a,b))}catch(e){busy(null);return openDlg('No se pudo comparar',`<p class="note">${esc(errMsg(e))}</p><p>Probá <b>Usuario → Probar conexión</b>.</p>`)}
+  busy(null);
+  const byMed=new Map(),byKey=new Map();
+  for(const x of rows){const p=fromDB(x);if(p.medidor)byMed.set(p.medidor,p);if(p.addr_key&&!byKey.has(p.addr_key))byKey.set(p.addr_key,p)}
+  const matches=[];
+  for(const t of tasks){let p=t.med&&byMed.get(t.med),how='Mismo medidor';
+    if(!p){p=(t.kp&&byKey.get(t.kp))||(t.kl&&byKey.get(t.kl));how='Misma dirección'}
+    if(!p)continue;const {kp,kl,...tt}=t;
+    matches.push({t:tt,how,p:{id:p.id,medidor:p.medidor,tipo:p.tipo,sub:p.sub,desc:p.desc,fecha:p.fecha,op:p.op,partido:p.partido,estado:p.estado,nveces:veces(p),lat:p.lat,lng:p.lng}})}
+  startCmp({id:null,name,recibidas:tasks.length,tasks:tasks.filter(t=>t.lat!=null).map(t=>({lat:t.lat,lng:t.lng,med:t.med,dir:t.dir,loc:t.loc,par:t.par,prog:t.prog,sgc:t.sgc,op:t.op,vto:t.vto,est:t.est})),matches,fecha:new Date().toISOString(),usuario:USER});
+  await saveCmp();
 }
 async function saveCmp(){if(!CMP||CMP.id)return;const M=CMP.matches,nm=M.filter(m=>m.how==='Mismo medidor').length;
-  try{CMP.id=(await API.insert('comparaciones',{archivo:CMP.name,recibidas:CMP.recibidas,coincidencias:M.length,por_medidor:nm,por_direccion:M.length-nm,items:M.map(({_s,...m})=>m),usuario:USER})).id;CMP.err='';toast('Comparación guardada en la base')}
+  try{CMP.id=(await API.insert('comparaciones',{archivo:CMP.name,recibidas:CMP.recibidas,coincidencias:M.length,por_medidor:nm,por_direccion:M.length-nm,items:M.map(({_s,...m})=>m),usuario:USER})).id;CMP.err=''}
   catch(e){console.warn(e);CMP.err=errMsg(e)}
   drawCmpSec()}
-const snap=p=>({id:p.id,medidor:p.medidor,tipo:p.tipo,sub:p.sub,desc:p.desc,fecha:p.fecha,op:p.op,partido:p.partido,estado:p.estado,nveces:veces(p),lat:p.lat,lng:p.lng});
 function startCmp(o){
   o.matches.forEach(m=>{m._s=norm([m.t.med,m.t.dir,m.t.loc,m.t.par,m.t.zona,m.t.prog,m.t.op,m.p.op,m.t.sgc].join(' '))});
-  CMP={...o,hist:false,all:false,prog:'',rev:false};
-  $('cmpSec').style.display='block';drawCmpSec();render(true);
-  if(!o.matches.length)toast('Ninguna tarea del archivo coincide con dificultades ya identificadas',6000);else cmpReport();
+  CMP=o;Object.assign(FIL,{q:'',prog:'',zona:'',par:'',how:'',rev:false});$('q').value='';$('fRev').checked=false;$('fHow').value='';
+  allOn=false;$('allBtn').classList.remove('on');$('allBtn').style.display=o.tasks?'':'none';
+  $('cmpSec').style.display='block';$('fSec').style.display='block';$('baseSec').style.display='none';$('mapEmpty').style.display='none';
+  const M=o.matches;
+  const sel=(id,vals)=>{$(id).innerHTML='<option value="">Todas</option>'+uniq(vals).map(v=>`<option>${esc(v)}</option>`).join('')};
+  sel('fProg',M.map(m=>m.t.prog));sel('fZona',M.map(m=>m.t.zona));sel('fPar',M.map(m=>m.t.par));
+  drawCmpSec();drawCmp(true);
+  if(!M.length)toast('Ninguna tarea del archivo coincide con dificultades de la base',7000);else cmpReport();
 }
-function cmpPass(m){if(!FIL.tipos.has(m.p.tipo))return false;if(CMP.prog&&m.t.prog!==CMP.prog)return false;if(CMP.rev&&!revisar(m))return false;
-  if(FIL.par&&m.t.par!==FIL.par&&m.p.partido!==FIL.par)return false;if(FIL.q&&!m._s.includes(FIL.q))return false;return true}
+function cmpPass(m){const f=FIL;if(!f.tipos.has(m.p.tipo))return false;if(f.prog&&m.t.prog!==f.prog)return false;if(f.zona&&m.t.zona!==f.zona)return false;if(f.par&&m.t.par!==f.par)return false;
+  if(f.how&&m.how!==f.how)return false;if(f.rev&&!revisar(m))return false;if(f.q&&!m._s.includes(f.q))return false;return true}
 const cmpF=()=>CMP?CMP.matches.filter(cmpPass):[];
 const mPos=m=>m.t.lat!=null?[m.t.lat,m.t.lng]:m.p.lat!=null?[m.p.lat,m.p.lng]:null;
 function drawCmpSec(){
-  const M=CMP.matches,nm=M.filter(m=>m.how==='Mismo medidor').length,progs=uniq(M.map(m=>m.t.prog));
+  const M=CMP.matches,nm=M.filter(m=>m.how==='Mismo medidor').length,sinPos=M.filter(m=>!mPos(m)).length;
   $('cmpSec').innerHTML=`<h3>Comparación: ${esc(CMP.name)}</h3>
   <div class="cn"><b>${M.length.toLocaleString('es-AR')}</b> de ${CMP.recibidas.toLocaleString('es-AR')} tareas recibidas ya tienen una dificultad identificada</div>
-  <div class="l">${nm} por mismo medidor · ${M.length-nm} por misma dirección${CMP.fixed?` · ${CMP.fixed} puntos tomaron las coordenadas del archivo`:''}<br>${fmtDH(CMP.fecha)}${CMP.usuario?' · '+esc(CMP.usuario):''}</div>${CMP.id?'':`<div class="note" style="margin:6px 0">Sin guardar en la base${CMP.err?': '+esc(CMP.err):''} <button class="lnk" id="cSave">Reintentar</button></div>`}
-  <div class="grid2"><label>Programada como<select id="cProg"><option value="">Todas</option>${progs.map(v=>`<option${v===CMP.prog?' selected':''}>${esc(v)}</option>`).join('')}</select></label></div>
-  <div class="chk"><label><input type="checkbox" id="cRev"${CMP.rev?' checked':''}> Solo reja sin programar con reja</label>
-  ${CMP.tasks?`<label><input type="checkbox" id="cAll"${CMP.all?' checked':''}> Ver todas las tareas recibidas</label>`:''}<label><input type="checkbox" id="cHist"${CMP.hist?' checked':''}> Ver histórico de fondo</label></div>
-  <div class="acts"><button class="btn pri" id="cRep">Informe comparado</button><button class="btn" id="cX">Excel</button><button class="btn" id="cCsv">CSV</button><button class="btn" id="cPdf">PDF</button><button class="btn" id="cEnd">Cerrar comparación</button></div>`;
+  <div class="l">${nm.toLocaleString('es-AR')} por mismo medidor · ${(M.length-nm).toLocaleString('es-AR')} por misma dirección${sinPos?' · '+sinPos+' sin coordenadas':''}<br>${fmtDH(CMP.fecha)}${CMP.usuario?' · '+esc(CMP.usuario):''}</div>
+  ${CMP.id?'':`<div class="note" style="margin:6px 0">Sin guardar en la base${CMP.err?': '+esc(CMP.err):''} <button class="lnk" id="cSave">Reintentar</button></div>`}
+  <div class="acts"><button class="btn pri" id="cRep">Informe</button><button class="btn" id="cX">Excel</button><button class="btn" id="cCsv">CSV</button><button class="btn" id="cPdf">PDF</button><button class="btn" id="cEnd">Cerrar</button></div>`;
 }
-$('cmpSec').addEventListener('change',e=>{const id=e.target.id;if(id==='cProg')CMP.prog=e.target.value;if(id==='cRev')CMP.rev=e.target.checked;if(id==='cHist')CMP.hist=e.target.checked;
-  if(id==='cAll'){CMP.all=e.target.checked;if(CMP.all&&map.getZoom()<14)toast('Acercá el mapa (zoom de barrio) para ver todas las tareas recibidas',5000)}render()});
 $('cmpSec').addEventListener('click',e=>{const fn={cSave:saveCmp,cRep:cmpReport,cX:cmpXLSX,cCsv:cmpCSV,cPdf:cmpPDF,cEnd:endCmp}[e.target.id];if(fn)try{fn()}catch(err){console.error(err);toast('Error: '+err.message,6000)}});
-function endCmp(){CMP=null;cmpLay.clearLayers();allLay.clearLayers();$('cmpSec').style.display='none';$('cmpSec').innerHTML='';render()}
+function endCmp(){CMP=null;cmpLay.clearLayers();allLay.clearLayers();if(heat){map.removeLayer(heat);heat=null}$('cmpSec').style.display='none';$('fSec').style.display='none';$('baseSec').style.display='';loadBase();$('list').innerHTML='';$('mapEmpty').style.display='flex'}
 function drawCmp(fit){
-  cmpLay.clearLayers();const M=cmpF();
+  cmpLay.clearLayers();if(!CMP)return;const M=cmpF();
+  const cnt={};TK.forEach(k=>cnt[k]=0);CMP.matches.filter(m=>{const t=FIL.tipos;FIL.tipos=new Set(TK);const r=cmpPass(m);FIL.tipos=t;return r}).forEach(m=>cnt[m.p.tipo]++);
+  $('chips').innerHTML=TK.filter(k=>cnt[k]).map(k=>`<button class="chip${FIL.tipos.has(k)?'':' off'}" data-t="${k}"><i style="background:${TIPOS[k].c}"></i>${TIPOS[k].n} <b>${cnt[k]}</b></button>`).join('');
   for(const m of M){const pos=mPos(m);if(!pos)continue;
-    const mk=L.circleMarker(pos,{renderer:canvas,radius:10,color:revisar(m)?'#d62828':'#111',weight:3,fillColor:TIPOS[m.p.tipo].c,fillOpacity:.95,dashArray:m.how==='Misma dirección'?'4 3':null});mk.on('click',()=>openCmp(m));cmpLay.addLayer(mk)}
+    const mk=L.circleMarker(pos,{renderer:canvas,radius:9,color:revisar(m)?'#d62828':'#111',weight:2.5,fillColor:TIPOS[m.p.tipo].c,fillOpacity:.95,dashArray:m.how==='Misma dirección'?'4 3':null});mk.on('click',()=>openCmp(m));cmpLay.addLayer(mk)}
+  if(heatOn){if(heat)map.removeLayer(heat);heat=L.heatLayer?L.heatLayer(M.map(mPos).filter(Boolean).map(p=>[p[0],p[1],1]),{radius:22,blur:18,maxZoom:15,minOpacity:.35}).addTo(map):null}
   drawAll();
-  $('nTot').textContent=M.length.toLocaleString('es-AR');$('nLbl').textContent='coincidencias';$('nSin').innerHTML='';
+  $('nTot').textContent=M.length.toLocaleString('es-AR');
   CMP._list=M;
-  $('list').innerHTML=M.length?M.slice(0,250).map((m,i)=>`<div class="it" data-cm="${i}"><i style="background:${TIPOS[m.p.tipo].c};outline:2px solid #111"></i><div><div class="t">${esc(m.t.dir||'(sin dirección)')}</div><div class="s">Med. ${esc(m.t.med)} · ${esc(m.t.loc)}${m.t.par?', '+esc(m.t.par):''}</div><div class="s"><b>${esc(TIPOS[m.p.tipo].n)}</b> desde ${fmtD(m.p.fecha)} · programada: ${esc(m.t.prog||'—')}${m.how==='Misma dirección'?' · misma dirección':''}${revisar(m)?' · <b style="color:#b3261e">revisar</b>':''}</div></div></div>`).join('')+(M.length>250?`<div class="more">Se muestran 250 de ${M.length}.</div>`:''):'<div class="more">Sin coincidencias con estos filtros.</div>';
-  if(fit)fitTo(M.map(m=>{const p=mPos(m);return p?{lat:p[0],lng:p[1]}:{lat:null}}));
+  $('list').innerHTML=M.length?M.slice(0,300).map((m,i)=>`<div class="it" data-cm="${i}"><i style="background:${TIPOS[m.p.tipo].c}"></i><div><div class="t">${esc(m.t.dir||'(sin dirección)')}</div><div class="s">Med. ${esc(m.t.med)} · ${esc(m.t.loc)}${m.t.par?', '+esc(m.t.par):''}${m.t.sgc?' · trab. '+esc(m.t.sgc):''}</div><div class="s"><b>${esc(TIPOS[m.p.tipo].n)}</b> desde ${fmtD(m.p.fecha)} · programada: ${esc(m.t.prog||'—')}${m.how==='Misma dirección'?' · misma dirección':''}${revisar(m)?' · <b style="color:#b3261e">revisar</b>':''}${mPos(m)?'':' · sin coordenadas'}</div></div></div>`).join('')+(M.length>300?`<div class="more">Se muestran 300 de ${M.length.toLocaleString('es-AR')}. Usá los filtros; el Excel trae todas.</div>`:''):'<div class="more">Sin coincidencias con estos filtros.</div>';
+  if(fit){const pts=M.map(mPos).filter(Boolean);if(pts.length)map.fitBounds(pts,{padding:[30,30],maxZoom:17})}
 }
 function drawAll(){
-  allLay.clearLayers();if(!CMP||!CMP.all||!CMP.tasks||map.getZoom()<14)return;
+  allLay.clearLayers();if(!CMP||!allOn||!CMP.tasks||map.getZoom()<14)return;
   const b=map.getBounds();let n=0;
-  for(const t of CMP.tasks){if(t.lat==null||!b.contains([t.lat,t.lng]))continue;if(++n>4000)break;
-    const mk=L.circleMarker([t.lat,t.lng],{renderer:canvas,radius:5,color:'#fff',weight:1,fillColor:'#5b6b7a',fillOpacity:.75});mk.on('click',()=>openTask(t));allLay.addLayer(mk)}
+  for(const t of CMP.tasks){if(!b.contains([t.lat,t.lng]))continue;if(++n>4000)break;
+    const mk=L.circleMarker([t.lat,t.lng],{renderer:canvas,radius:4,color:'#fff',weight:1,fillColor:'#5b6b7a',fillOpacity:.7});mk.on('click',()=>openTask(t));allLay.addLayer(mk)}
+  cmpLay.eachLayer(l=>l.bringToFront&&l.bringToFront());
 }
 function taskHTML(t){return `<div class="l">${esc(t.prog||'')}${t.trab?' · '+esc(t.trab):''}</div><div class="l">${t.sgc?'Trabajo '+esc(t.sgc)+' · ':''}${t.emi?'emitida '+esc(t.emi)+' · ':''}${esc(t.est||'')}${t.vto?' (vto '+esc(t.vto)+')':''}</div><div class="l">${t.vis!==undefined?'Visitas: '+esc(t.vis||'0')+' · ':''}${esc(t.op&&!/SIN ASIGNAR/i.test(t.op)?'Asignada a '+t.op:'Sin asignar')}${t.zona?' · '+esc(t.zona):''}</div>`}
 function openTask(t){const q={lat:t.lat,lng:t.lng};
   L.popup({maxWidth:320}).setLatLng([t.lat,t.lng]).setContent(`<div class="pp"><h5>Medidor ${esc(t.med)}</h5><div><b>${esc(t.dir)}</b></div><div class="l">${esc(t.loc)}, ${esc(t.par)}</div>${taskHTML(t)}<div class="l">Sin dificultad registrada en la base</div><div class="row"><a class="sv" href="${svURL(q)}" target="_blank" rel="noopener">Street View</a><a href="${dirURL(q)}" target="_blank" rel="noopener">Cómo llegar</a></div></div>`).openOn(map)}
 function openCmp(m){const pos=mPos(m);if(!pos)return;const p=m.p,t=m.t,c=TIPOS[p.tipo].c,q={lat:pos[0],lng:pos[1]};
   L.popup({maxWidth:330}).setLatLng(pos).setContent(`<div class="pp"><h5><i style="background:${c}"></i>Medidor ${esc(t.med)}</h5>
-  <span class="tg" style="background:${c}">Ya identificada: ${esc(TIPOS[p.tipo].n)}${p.sub?' · '+esc(p.sub):''}</span>
+  <span class="tg" style="background:${c}">${esc(TIPOS[p.tipo].n)}${p.sub?' · '+esc(p.sub):''}</span>
   <div><b>${esc(t.dir)}</b></div><div class="l">${esc(t.loc)}, ${esc(t.par)}</div>
-  <div class="l"><b>Tarea recibida</b></div>${taskHTML(t)}
+  <div class="l" style="margin-top:6px"><b>Tarea recibida</b></div>${taskHTML(t)}
   ${revisar(m)?'<div class="l" style="color:#b3261e;font-weight:600">Tiene reja y no está programada como cambio con reja</div>':''}
-  <div class="l"><b>En la base (${esc(m.how.toLowerCase())}${m.how==='Misma dirección'?': med. '+esc(p.medidor):''})</b></div>
+  <div class="l" style="margin-top:6px"><b>En la base (${esc(m.how.toLowerCase())}${m.how==='Misma dirección'?': med. '+esc(p.medidor):''})</b></div>
   <div class="l">${esc(p.desc)} · ${fmtD(p.fecha)} · ${esc(p.op)}${p.nveces>1?' · '+p.nveces+' veces':''}${p.estado==='cambiado'?' · ya cambiado':''}</div>
   <div class="row"><a class="sv" href="${svURL(q)}" target="_blank" rel="noopener">Street View</a><a href="${mapsURL(q)}" target="_blank" rel="noopener">Google Maps</a><a href="${dirURL(q)}" target="_blank" rel="noopener">Cómo llegar</a></div></div>`).openOn(map)}
+
+/* ---------- informe y exportaciones ---------- */
 function cmpStats(M){const by=f=>{const mm=new Map();for(const m of M){const k=f(m)||'(sin dato)';if(!mm.has(k)){const o={k,tot:0};TK.forEach(x=>o[x]=0);mm.set(k,o)}const o=mm.get(k);o[m.p.tipo]++;o.tot++}return[...mm.values()].sort((a,b)=>b.tot-a.tot)};
   const t={};TK.forEach(k=>t[k]=0);M.forEach(m=>t[m.p.tipo]++);
-  return{t,prog:by(m=>m.t.prog),zona:by(m=>m.t.zona),op:by(m=>m.t.op&&!/SIN ASIGNAR/i.test(m.t.op)?m.t.op:'Sin asignar'),rev:M.filter(revisar).length,med:M.filter(m=>m.how==='Mismo medidor').length}}
-function cmpDesc(){const a=[CMP.name];if(FIL.tipos.size<TK.length)a.push([...FIL.tipos].filter(k=>DIFS.has(k)).map(k=>TIPOS[k].n).join(', '));if(CMP.prog)a.push(CMP.prog);if(CMP.rev)a.push('Reja sin programar con reja');if(FIL.par)a.push(FIL.par);if(FIL.q)a.push('Búsqueda: '+$('q').value);return a.join(' · ')}
+  return{t,prog:by(m=>m.t.prog),zona:by(m=>m.t.zona),par:by(m=>m.t.par),op:by(m=>m.t.op&&!/SIN ASIGNAR/i.test(m.t.op)?m.t.op:'Sin asignar'),rev:M.filter(revisar).length,med:M.filter(m=>m.how==='Mismo medidor').length}}
+function bars(rows,ks,n){const mx=Math.max(1,...rows.map(r=>r.tot));return `<div class="bars">${rows.slice(0,n).map(r=>`<div class="br"><span title="${esc(r.k)}">${esc(r.k)}</span><span class="bt">${ks.map(k=>r[k]?`<i style="width:${r[k]/mx*100}%;background:${TIPOS[k].c}" title="${TIPOS[k].n}: ${r[k]}"></i>`:'').join('')}</span><em>${r.tot}</em></div>`).join('')}</div>`}
+function cmpDesc(){const a=[CMP.name];if(FIL.tipos.size<3)a.push([...FIL.tipos].map(k=>TIPOS[k].n).join(', '));['prog','zona','par','how'].forEach(k=>FIL[k]&&a.push(FIL[k]));if(FIL.rev)a.push('Reja sin programar con reja');if(FIL.q)a.push('Búsqueda: '+$('q').value);return a.join(' · ')}
 function cmpReport(){
   const M=cmpF(),S=cmpStats(M),ks=TK.filter(k=>S.t[k]);
   openDlg('Informe comparado',`<p class="l">${esc(cmpDesc())} · comparado el ${fmtDH(CMP.fecha)}</p>
-  <div class="kpis"><div class="kpi"><b>${CMP.recibidas.toLocaleString('es-AR')}</b><span>tareas recibidas</span></div><div class="kpi" style="border-top-color:var(--am)"><b>${M.length}</b><span>ya identificadas con dificultad</span></div>${ks.map(k=>`<div class="kpi" style="border-top-color:${TIPOS[k].c}"><b>${S.t[k]}</b><span>${TIPOS[k].n}</span></div>`).join('')}<div class="kpi" style="border-top-color:#b3261e"><b>${S.rev}</b><span>con reja, sin programar con reja</span></div></div>
-  <p class="l">${S.med} coinciden por el mismo medidor y ${M.length-S.med} por la misma dirección (estas conviene verificarlas en Street View).</p>
+  <div class="kpis"><div class="kpi"><b>${CMP.recibidas.toLocaleString('es-AR')}</b><span>tareas recibidas</span></div><div class="kpi" style="border-top-color:var(--am)"><b>${M.length.toLocaleString('es-AR')}</b><span>ya identificadas con dificultad</span></div>${ks.map(k=>`<div class="kpi" style="border-top-color:${TIPOS[k].c}"><b>${S.t[k].toLocaleString('es-AR')}</b><span>${TIPOS[k].n}</span></div>`).join('')}<div class="kpi" style="border-top-color:#b3261e"><b>${S.rev}</b><span>con reja, sin programar con reja</span></div></div>
+  <p class="l">${S.med.toLocaleString('es-AR')} coinciden por el mismo medidor y ${(M.length-S.med).toLocaleString('es-AR')} por la misma dirección (estas conviene verificarlas en Street View).</p>
   ${M.length?`<div class="leg">${ks.map(k=>`<span><i style="background:${TIPOS[k].c}"></i>${TIPOS[k].n}</span>`).join('')}</div>
-  <h4>Cómo vienen programadas</h4>${bars(S.prog,ks,20)}<h4>Por zona</h4>${bars(S.zona,ks,20)}<h4>Por operario asignado</h4>${bars(S.op,ks,20)}
-  <h4>Detalle</h4><div class="scroll"><table class="t"><thead><tr><th>Medidor</th><th>Dirección</th><th>Dificultad</th><th>Desde</th><th>Programada como</th><th>Coincide por</th></tr></thead><tbody>${M.slice(0,150).map(m=>`<tr><td>${esc(m.t.med)}</td><td>${esc(m.t.dir)}, ${esc(m.t.loc)}</td><td>${esc(TIPOS[m.p.tipo].n)}</td><td>${fmtD(m.p.fecha)}</td><td>${esc(m.t.prog)}${revisar(m)?' <b style="color:#b3261e">(revisar)</b>':''}</td><td>${esc(m.how)}</td></tr>`).join('')}</tbody></table></div>${M.length>150?`<p class="l">Se muestran 150 de ${M.length}; el Excel trae todas.</p>`:''}`:''}
+  <h4>Cómo vienen programadas</h4>${bars(S.prog,ks,20)}<h4>Por zona</h4>${bars(S.zona,ks,20)}<h4>Por partido</h4>${bars(S.par,ks,20)}<h4>Por operario asignado</h4>${bars(S.op,ks,20)}`:''}
   <div class="acts"><button class="btn pri" id="dX1">Excel</button><button class="btn" id="dX2">CSV</button><button class="btn" id="dX3">PDF</button></div>`);
   $('dX1').onclick=cmpXLSX;$('dX2').onclick=cmpCSV;$('dX3').onclick=cmpPDF;
 }
-function cmpRows(M){return M.map(m=>{const p=m.p,t=m.t,pos=mPos(m);return{'Medidor':t.med,'Dirección':t.dir,'Localidad':t.loc,'Partido':t.par,'Zona':t.zona,
-  'Dificultad identificada':TIPOS[p.tipo].n+(p.sub?' ('+p.sub+')':''),'Último resultado':p.desc,'Identificada el':fmtD(p.fecha),'Informó':p.op,'Veces informada':p.nveces,'Coincide por':m.how+(m.how==='Misma dirección'?' (med. '+p.medidor+')':''),
-  'Estado en la base':p.estado==='cambiado'?'Cambiado':'Pendiente','Trabajo SGC':t.sgc,'Contrato':t.contrato,'Programada como':t.prog,'Tipo de trabajo':t.trab,'Emisión':t.emi,'Estado tarea':t.est,'Vencimiento':t.vto,'Visitas':t.vis,'Operario asignado':t.op,
+function cmpRows(M){return M.map(m=>{const p=m.p,t=m.t,pos=mPos(m);return{'Clasificación':TIPOS[p.tipo].n+(p.sub?' ('+p.sub+')':''),'Medidor':t.med,'Trabajo SGC':t.sgc,'Contrato':t.contrato,'Dirección':t.dir,'Localidad':t.loc,'Partido':t.par,'Zona':t.zona,
+  'Programada como':t.prog,'Tipo de trabajo':t.trab,'Emisión':t.emi,'Estado tarea':t.est,'Vencimiento':t.vto,'Visitas':t.vis,'Operario asignado':t.op,
+  'Coincide por':m.how+(m.how==='Misma dirección'?' (med. '+p.medidor+')':''),'Último resultado en la base':p.desc,'Identificada el':fmtD(p.fecha),'Informó':p.op,'Veces informada':p.nveces,'Estado en la base':p.estado==='cambiado'?'Cambiado':'Pendiente',
   'Revisar programación':revisar(m)?'Sí: tiene reja':'','Street View':pos?svURL({lat:pos[0],lng:pos[1]}):''}})}
+function sheetFrom(rows,linkCol){const ws=XLSX.utils.json_to_sheet(rows);
+  if(linkCol&&rows.length){const ci=Object.keys(rows[0]).indexOf(linkCol);rows.forEach((r,i)=>{const a=XLSX.utils.encode_cell({r:i+1,c:ci});if(r[linkCol]&&ws[a]){ws[a].l={Target:r[linkCol]};ws[a].v='Abrir';ws[a].t='s'}})}
+  if(rows.length)ws['!cols']=Object.keys(rows[0]).map(k=>({wch:Math.min(40,Math.max(k.length+2,...rows.slice(0,200).map(r=>String(r[k]??'').length+1)))}));
+  if(rows.length)ws['!autofilter']={ref:XLSX.utils.encode_range({s:{r:0,c:0},e:{r:rows.length,c:Object.keys(rows[0]).length-1}})};
+  return ws}
+function sumRows(list,ks,lbl){return list.map(r=>{const o={[lbl]:r.k};ks.forEach(k=>o[TIPOS[k].n]=r[k]);o.Total=r.tot;return o})}
+function dl(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000)}
 const fbase=()=>`comparacion_${CMP.name.replace(/\.[^.]+$/,'')}_${stamp()}`;
 function cmpXLSX(){const M=cmpF();if(!M.length)return toast('No hay coincidencias para exportar');const S=cmpStats(M),ks=TK.filter(k=>S.t[k]);
-  const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,sheetFrom(cmpRows(M),'Street View'),'Coincidencias');
+  const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,sheetFrom(cmpRows(M),'Street View'),'Clasificadas');
   XLSX.utils.book_append_sheet(wb,sheetFrom(sumRows(S.prog,ks,'Programada como')),'Por programación');
   XLSX.utils.book_append_sheet(wb,sheetFrom(sumRows(S.zona,ks,'Zona')),'Por zona');
   XLSX.utils.book_append_sheet(wb,sheetFrom(sumRows(S.op,ks,'Operario asignado')),'Por operario');
@@ -794,114 +605,35 @@ function cmpXLSX(){const M=cmpF();if(!M.length)return toast('No hay coincidencia
 function cmpCSV(){const M=cmpF();if(!M.length)return toast('No hay coincidencias para exportar');dl(new Blob(['\uFEFF'+XLSX.utils.sheet_to_csv(XLSX.utils.json_to_sheet(cmpRows(M)),{FS:';'})],{type:'text/csv;charset=utf-8'}),fbase()+'.csv')}
 function cmpPDF(){const M=cmpF();if(!M.length)return toast('No hay coincidencias para exportar');
   const {jsPDF}=window.jspdf;const doc=new jsPDF({orientation:'landscape',unit:'mm',format:'a4'});const S=cmpStats(M),ks=TK.filter(k=>S.t[k]);
-  pdfHead(doc,'Informe comparado: tareas recibidas vs. dificultades identificadas');
+  doc.setFillColor(18,48,74);doc.rect(0,0,297,22,'F');doc.setTextColor(255);doc.setFontSize(15);doc.text('Informe comparado: tareas recibidas con dificultad identificada',12,14);
+  doc.setFontSize(9);doc.text('Generado '+fmtDH(new Date().toISOString())+(USER?' · '+USER:''),285,14,{align:'right'});doc.setTextColor(30);
   doc.setFontSize(10);doc.text(doc.splitTextToSize('Archivo y filtros: '+cmpDesc()+' · comparado el '+fmtDH(CMP.fecha),270),12,30);
   doc.setFontSize(11);doc.text(`Tareas recibidas: ${CMP.recibidas}  ·  Ya identificadas: ${M.length} (${S.med} por medidor, ${M.length-S.med} por dirección)  ·  `+ks.map(k=>`${TIPOS[k].n}: ${S.t[k]}`).join('  ·  ')+`  ·  A revisar programación: ${S.rev}`,12,40,{maxWidth:272});
   const head=l=>[[l,...ks.map(k=>TIPOS[k].n),'Total']],body=a=>a.map(r=>[r.k,...ks.map(k=>r[k]||''),r.tot]);
   doc.autoTable({startY:50,head:head('Programada como'),body:body(S.prog),styles:{fontSize:9},headStyles:{fillColor:[18,48,74]},margin:{left:12,right:12}});
   doc.autoTable({startY:doc.lastAutoTable.finalY+6,head:head('Zona'),body:body(S.zona),styles:{fontSize:9},headStyles:{fillColor:[18,48,74]},margin:{left:12,right:12}});
   doc.addPage();doc.setFontSize(13);doc.text('Detalle (la columna "Ver" abre Street View)',12,14);
-  doc.autoTable({startY:19,head:[['Medidor','Dirección','Localidad','Dificultad','Desde','Programada como','Operario asignado','Coincide por','Revisar','Ver']],
-    body:M.map(m=>[m.t.med,m.t.dir,m.t.loc,TIPOS[m.p.tipo].n+(m.p.sub?' ('+m.p.sub+')':''),fmtD(m.p.fecha),m.t.prog,m.t.op,m.how,revisar(m)?'Sí':'',mPos(m)?'Street View':'-']),
+  doc.autoTable({startY:19,head:[['Clasificación','Medidor','Trabajo','Dirección','Localidad','Desde','Programada como','Operario asignado','Coincide por','Revisar','Ver']],
+    body:M.map(m=>[TIPOS[m.p.tipo].n+(m.p.sub?' ('+m.p.sub+')':''),m.t.med,m.t.sgc,m.t.dir,m.t.loc,fmtD(m.p.fecha),m.t.prog,m.t.op,m.how,revisar(m)?'Sí':'',mPos(m)?'Street View':'-']),
     styles:{fontSize:7.5,cellPadding:1.5},headStyles:{fillColor:[18,48,74]},margin:{left:12,right:12},
-    didParseCell:d=>{if(d.section==='body'&&d.column.index===9&&d.cell.raw!=='-'){d.cell.styles.textColor=[29,74,112];d.cell.styles.fontStyle='bold'}},
-    didDrawCell:d=>{if(d.section==='body'&&d.column.index===9){const m=M[d.row.index],pos=m&&mPos(m);if(pos)doc.link(d.cell.x,d.cell.y,d.cell.width,d.cell.height,{url:svURL({lat:pos[0],lng:pos[1]})})}}});
+    didParseCell:d=>{if(d.section==='body'&&d.column.index===10&&d.cell.raw!=='-'){d.cell.styles.textColor=[29,74,112];d.cell.styles.fontStyle='bold'}},
+    didDrawCell:d=>{if(d.section==='body'&&d.column.index===10){const m=M[d.row.index],pos=m&&mPos(m);if(pos)doc.link(d.cell.x,d.cell.y,d.cell.width,d.cell.height,{url:svURL({lat:pos[0],lng:pos[1]})})}}});
   doc.save(fbase()+'.pdf');toast('PDF descargado')}
 async function listComps(){
   try{busy('Buscando comparaciones…');const c=await API.list('comparaciones','id,archivo,recibidas,coincidencias,por_medidor,por_direccion,usuario,creado',40);busy(null);
-    openDlg('Comparaciones anteriores',c.length?`<div class="scroll"><table class="t"><thead><tr><th>Fecha</th><th>Archivo</th><th class="n">Recibidas</th><th class="n">Coincidencias</th><th>Usuario</th><th></th></tr></thead><tbody>${c.map(x=>`<tr><td>${fmtDH(x.creado)}</td><td>${esc(x.archivo)}</td><td class="n">${(x.recibidas||0).toLocaleString('es-AR')}</td><td class="n"><b>${x.coincidencias}</b><br><span class="l">${x.por_medidor} med. · ${x.por_direccion} dir.</span></td><td>${esc((x.usuario||'').split('@')[0])}</td><td><button class="btn" data-oc="${esc(x.id)}">Abrir</button></td></tr>`).join('')}</tbody></table></div>`:'<p>Todavía no hay comparaciones guardadas.</p>');
-  }catch(e){busy(null);toast('No se pudieron leer las comparaciones: '+(e.message||e),6000)}
+    openDlg('Comparaciones anteriores',c.length?`<div class="scroll"><table class="t"><thead><tr><th>Fecha</th><th>Archivo</th><th class="n">Recibidas</th><th class="n">Coincidencias</th><th>Usuario</th><th></th></tr></thead><tbody>${c.map(x=>`<tr><td>${fmtDH(x.creado)}</td><td>${esc(x.archivo)}</td><td class="n">${(x.recibidas||0).toLocaleString('es-AR')}</td><td class="n"><b>${(x.coincidencias||0).toLocaleString('es-AR')}</b><br><span class="l">${x.por_medidor} med. · ${x.por_direccion} dir.</span></td><td>${esc((x.usuario||'').split('@')[0])}</td><td><button class="btn" data-oc="${esc(x.id)}">Abrir</button></td></tr>`).join('')}</tbody></table></div>`:'<p>Todavía no hay comparaciones guardadas.</p>');
+  }catch(e){busy(null);openDlg('Comparaciones anteriores',`<p class="note">${esc(errMsg(e))}</p>`)}
 }
+$('compsBtn').onclick=listComps;
 $('dB').addEventListener('click',async e=>{const b=e.target.closest('[data-oc]');if(!b)return;
   try{busy('Abriendo…');const x=await API.one('comparaciones',b.dataset.oc);busy(null);closeDlg();
-    startCmp({id:x.id,name:x.archivo,recibidas:x.recibidas,tasks:null,matches:x.items||[],fixed:0,fecha:x.creado,usuario:x.usuario})}catch(err){busy(null);toast('No se pudo abrir: '+(err.message||err),6000)}});
-
-/* ---------- informes del histórico ---------- */
-function stats(F){
-  const t={};TK.forEach(k=>t[k]=0);F.forEach(p=>t[p.tipo]++);
-  const by=key=>{const m=new Map();for(const p of F){const k=p[key]||'(sin dato)';if(!m.has(k)){const o={k,tot:0};TK.forEach(x=>o[x]=0);m.set(k,o)}const o=m.get(k);o[p.tipo]++;o.tot++}return[...m.values()].sort((a,b)=>b.tot-a.tot)};
-  return{t,par:by('partido'),loc:by('localidad'),op:by('op'),rein:F.filter(p=>veces(p)>1).length,camb:F.filter(p=>p.estado==='cambiado').length};
-}
-const usedT=F=>TK.filter(k=>F.some(p=>p.tipo===k));
-function bars(rows,ks,n){const mx=Math.max(1,...rows.map(r=>r.tot));return `<div class="bars">${rows.slice(0,n).map(r=>`<div class="br"><span title="${esc(r.k)}">${esc(r.k)}</span><span class="bt">${ks.map(k=>r[k]?`<i style="width:${r[k]/mx*100}%;background:${TIPOS[k].c}" title="${TIPOS[k].n}: ${r[k]}"></i>`:'').join('')}</span><em>${r.tot}</em></div>`).join('')}</div>`}
-function filtDesc(){const f=FIL,a=[f.estado==='todos'?'Todos los estados':f.estado==='pendiente'?'Pendientes':'Cambiados'];
-  if(f.tipos.size<TK.length)a.push([...f.tipos].map(k=>TIPOS[k].n).join(', '));
-  if(f.par)a.push(f.par);if(f.loc)a.push(f.loc);if(f.op)a.push(f.op);if(f.src)a.push(f.src);if(f.des||f.has)a.push(`${f.des?fmtD(f.des+'T12:00'):'…'} a ${f.has?fmtD(f.has+'T12:00'):'hoy'}`);
-  if(f.rein)a.push('Reincidentes');if(f.vis)a.push('Área visible');if(f.q)a.push('Búsqueda: '+$('q').value);return a.join(' · ')}
-function report(){
-  const F=filtered();const S=stats(F);const ks=usedT(F);
-  if(!F.length){openDlg('Informe del histórico','<p>No hay casos con los filtros actuales.</p>');return}
-  openDlg('Informe del histórico',`<p class="l">${esc(filtDesc())} · ${fmtDH(new Date().toISOString())}</p>
-  <div class="kpis"><div class="kpi"><b>${F.length.toLocaleString('es-AR')}</b><span>casos</span></div>${ks.map(k=>`<div class="kpi" style="border-top-color:${TIPOS[k].c}"><b>${S.t[k]}</b><span>${TIPOS[k].n}</span></div>`).join('')}<div class="kpi" style="border-top-color:#333"><b>${S.rein}</b><span>reincidentes (2+ veces)</span></div>${FIL.estado!=='pendiente'?`<div class="kpi" style="border-top-color:#9aa5b1"><b>${S.camb}</b><span>ya cambiados</span></div>`:''}</div>
-  <div class="leg">${ks.map(k=>`<span><i style="background:${TIPOS[k].c}"></i>${TIPOS[k].n}</span>`).join('')}</div>
-  <h4>Por partido</h4>${bars(S.par,ks,30)}<h4>Localidades con más casos</h4>${bars(S.loc,ks,15)}
-  <h4>Por operario / relevador</h4><div class="scroll"><table class="t"><thead><tr><th>Operario</th>${ks.map(k=>`<th class="n">${TIPOS[k].n}</th>`).join('')}<th class="n">Total</th></tr></thead><tbody>${S.op.slice(0,40).map(r=>`<tr><td>${esc(r.k)}</td>${ks.map(k=>`<td class="n">${r[k]||''}</td>`).join('')}<td class="n"><b>${r.tot}</b></td></tr>`).join('')}</tbody></table></div>
-  <div class="acts"><button class="btn pri" data-x="xlsx">Excel</button><button class="btn" data-x="pdf">PDF</button><button class="btn" data-x="kml">KML</button><button class="btn" data-x="ruta">Hoja de ruta</button></div>`);
-}
-
-/* ---------- exportaciones del histórico ---------- */
-function dl(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000)}
-const stamp=()=>{const d=new Date();return d.getFullYear()+pad(d.getMonth()+1)+pad(d.getDate())+'_'+pad(d.getHours())+pad(d.getMinutes())};
-function pdfHead(doc,t){doc.setFillColor(18,48,74);doc.rect(0,0,297,22,'F');doc.setTextColor(255);doc.setFontSize(15);doc.text(t,12,14);doc.setFontSize(9);doc.text('Generado '+fmtDH(new Date().toISOString())+(USER?' · '+USER:''),285,14,{align:'right'});doc.setTextColor(30)}
-function rowsOut(F){return F.map(p=>({'Medidor':p.medidor,'Tipo':TIPOS[p.tipo].n+(p.sub?' ('+p.sub+')':''),'Estado':p.estado==='cambiado'?'Cambiado':'Pendiente','Dirección':p.dir,'Entre calles':p.entre?title(p.entre):'','Localidad':p.localidad,'Partido':p.partido,'Último resultado':p.desc,'Código':p.codigo,'Fecha':fmtD(p.fecha),'Operario / relevador':p.op,'Origen':p.src,'Veces informado':veces(p),'Ubicación':GEO_N[p.geo]||'Sin ubicar','Lat':p.lat,'Lng':p.lng,'Street View':p.lat!=null?svURL(p):'','Observación':p.obs||''}))}
-function sheetFrom(rows,linkCol){const ws=XLSX.utils.json_to_sheet(rows);
-  if(linkCol&&rows.length){const ci=Object.keys(rows[0]).indexOf(linkCol);rows.forEach((r,i)=>{const a=XLSX.utils.encode_cell({r:i+1,c:ci});if(r[linkCol]&&ws[a]){ws[a].l={Target:r[linkCol]};ws[a].v='Abrir';ws[a].t='s'}})}
-  if(rows.length)ws['!cols']=Object.keys(rows[0]).map(k=>({wch:Math.min(40,Math.max(k.length+2,...rows.slice(0,200).map(r=>String(r[k]??'').length+1)))}));
-  return ws}
-function sumRows(list,ks,lbl){return list.map(r=>{const o={[lbl]:r.k};ks.forEach(k=>o[TIPOS[k].n]=r[k]);o.Total=r.tot;return o})}
-function expXLSX(){const F=filtered();if(!F.length)return toast('No hay casos para exportar');const S=stats(F),ks=usedT(F);
-  const wb=XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb,sheetFrom(rowsOut(F),'Street View'),'Casos');
-  XLSX.utils.book_append_sheet(wb,sheetFrom(sumRows(S.par,ks,'Partido')),'Por partido');
-  XLSX.utils.book_append_sheet(wb,sheetFrom(sumRows(S.loc,ks,'Localidad')),'Por localidad');
-  XLSX.utils.book_append_sheet(wb,sheetFrom(sumRows(S.op,ks,'Operario / relevador')),'Por operario');
-  XLSX.writeFile(wb,`mapa_dificultades_${stamp()}.xlsx`,{compression:true});toast('Excel descargado')}
-function expCSV(){const F=filtered();if(!F.length)return toast('No hay casos para exportar');dl(new Blob(['\uFEFF'+XLSX.utils.sheet_to_csv(XLSX.utils.json_to_sheet(rowsOut(F)),{FS:';'})],{type:'text/csv;charset=utf-8'}),`mapa_dificultades_${stamp()}.csv`)}
-function expPDF(){const F=filtered();if(!F.length)return toast('No hay casos para exportar');
-  const {jsPDF}=window.jspdf;const doc=new jsPDF({orientation:'landscape',unit:'mm',format:'a4'});const S=stats(F),ks=usedT(F);
-  pdfHead(doc,'Mapa de dificultades - Informe del histórico');
-  doc.setFontSize(10);doc.text(doc.splitTextToSize('Filtros: '+filtDesc(),270),12,30);
-  doc.setFontSize(12);doc.text(`Total: ${F.length}   ·   `+ks.map(k=>`${TIPOS[k].n}: ${S.t[k]}`).join('   ·   ')+`   ·   Reincidentes: ${S.rein}`,12,40);
-  const hx=h=>[parseInt(h.slice(1,3),16),parseInt(h.slice(3,5),16),parseInt(h.slice(5,7),16)];
-  doc.autoTable({startY:46,head:[['Partido',...ks.map(k=>TIPOS[k].n),'Total']],body:S.par.map(r=>[r.k,...ks.map(k=>r[k]||''),r.tot]),styles:{fontSize:9},headStyles:{fillColor:[18,48,74]},
-    didParseCell:d=>{if(d.section==='head'&&d.column.index>0&&d.column.index<=ks.length)d.cell.styles.fillColor=hx(TIPOS[ks[d.column.index-1]].c)},margin:{left:12,right:12}});
-  doc.autoTable({startY:doc.lastAutoTable.finalY+8,head:[['Operario / relevador',...ks.map(k=>TIPOS[k].n),'Total']],body:S.op.map(r=>[r.k,...ks.map(k=>r[k]||''),r.tot]),styles:{fontSize:9},headStyles:{fillColor:[18,48,74]},margin:{left:12,right:12}});
-  const L2=[...F].sort((a,b)=>(a.partido+a.localidad+a.dir).localeCompare(b.partido+b.localidad+b.dir,'es'));
-  doc.addPage();doc.setFontSize(13);doc.text('Detalle de casos (la columna "Ver" abre Street View)',12,14);
-  doc.autoTable({startY:19,head:[['Medidor','Dirección','Localidad','Partido','Tipo','Fecha','Veces','Operario','Ver']],
-    body:L2.map(p=>[p.medidor,p.dir,p.localidad,p.partido,TIPOS[p.tipo].n+(p.sub?' ('+p.sub+')':''),fmtD(p.fecha),veces(p),p.op,p.lat!=null?'Street View':'-']),
-    styles:{fontSize:8,cellPadding:1.6},headStyles:{fillColor:[18,48,74]},margin:{left:12,right:12},
-    didParseCell:d=>{if(d.section==='body'&&d.column.index===8&&d.cell.raw!=='-'){d.cell.styles.textColor=[29,74,112];d.cell.styles.fontStyle='bold'}},
-    didDrawCell:d=>{if(d.section==='body'&&d.column.index===8){const p=L2[d.row.index];if(p&&p.lat!=null)doc.link(d.cell.x,d.cell.y,d.cell.width,d.cell.height,{url:svURL(p)})}}});
-  doc.save(`informe_dificultades_${stamp()}.pdf`);toast('PDF descargado')}
-function expKML(){const F=filtered().filter(p=>p.lat!=null);if(!F.length)return toast('No hay casos ubicados para exportar');
-  const kc=h=>'ff'+h.slice(5,7)+h.slice(3,5)+h.slice(1,3);
-  const k=`<?xml version="1.0" encoding="UTF-8"?><kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>Mapa de dificultades ${fmtD(new Date().toISOString())}</name>
-${TK.map(t=>`<Style id="${t}"><IconStyle><color>${kc(TIPOS[t].c)}</color><Icon><href>http://maps.google.com/mapfiles/kml/paddle/wht-blank.png</href></Icon></IconStyle></Style>`).join('')}
-${usedT(F).map(t=>`<Folder><name>${esc(TIPOS[t].n)}</name>${F.filter(p=>p.tipo===t).map(p=>`<Placemark><name>${esc(p.medidor)} - ${esc(p.dir)}</name><styleUrl>#${t}</styleUrl><description><![CDATA[${esc(p.dir)}, ${esc(p.localidad)}, ${esc(p.partido)}<br>${esc(p.desc)} · ${fmtD(p.fecha)}<br>${esc(p.op)}<br><a href="${svURL(p)}">Street View</a>]]></description><Point><coordinates>${p.lng},${p.lat},0</coordinates></Point></Placemark>`).join('')}</Folder>`).join('')}
-</Document></kml>`;dl(new Blob([k],{type:'application/vnd.google-earth.kml+xml'}),`mapa_dificultades_${stamp()}.kml`);toast('KML descargado')}
-function hojaRuta(){
-  const F=(CMP?cmpF().map(m=>{const pos=mPos(m);return pos?{...m.p,medidor:m.t.med,dir:m.t.dir,localidad:m.t.loc,partido:m.t.par,lat:pos[0],lng:pos[1],hist:null,nveces:m.p.nveces,entre:'',codigo:'',src:'Comparación',geo:null,obs:''}:null}).filter(Boolean):filtered().filter(p=>p.lat!=null));
-  if(!F.length)return toast('No hay casos ubicados');
-  if(F.length>400)return toast(`Son ${F.length} casos: acotá a una zona (filtros o "Solo área visible") para armar una ruta`,6000);
-  const c=map.getCenter();let cur=myPos||[c.lat,c.lng];const rest=[...F],out=[];
-  const dist=(a,b)=>{const dLa=(b[0]-a[0])*Math.PI/180,dLo=(b[1]-a[1])*Math.PI/180,x=Math.sin(dLa/2)**2+Math.cos(a[0]*Math.PI/180)*Math.cos(b[0]*Math.PI/180)*Math.sin(dLo/2)**2;return 12742*Math.asin(Math.sqrt(x))};
-  let km=0;while(rest.length){let bi=0,bd=1e9;rest.forEach((p,i)=>{const d=dist(cur,[p.lat,p.lng]);if(d<bd){bd=d;bi=i}});const p=rest.splice(bi,1)[0];km+=bd;out.push(p);cur=[p.lat,p.lng]}
-  if(routeLine)map.removeLayer(routeLine);
-  routeLine=L.polyline(out.map(p=>[p.lat,p.lng]),{color:'#12304a',weight:3,dashArray:'6 6',opacity:.8}).addTo(map);
-  const rows=out.map((p,i)=>({'Orden':i+1,...rowsOut([p])[0],'Cómo llegar':dirURL(p)}));
-  const wb=XLSX.utils.book_new();const ws=sheetFrom(rows,'Street View');
-  const ci=Object.keys(rows[0]).indexOf('Cómo llegar');rows.forEach((r,i)=>{const a=XLSX.utils.encode_cell({r:i+1,c:ci});ws[a].l={Target:r['Cómo llegar']};ws[a].v='Ir'});
-  XLSX.utils.book_append_sheet(wb,ws,'Hoja de ruta');XLSX.writeFile(wb,`hoja_de_ruta_${stamp()}.xlsx`,{compression:true});
-  const first=out.slice(0,10),last=first[first.length-1];
-  const gm=`https://www.google.com/maps/dir/?api=1${myPos?'&origin='+myPos.join(','):''}&destination=${last.lat},${last.lng}&waypoints=${first.slice(0,-1).map(p=>p.lat+','+p.lng).join('|')}&travelmode=driving`;
-  openDlg('Hoja de ruta',`<p>Ordené <b>${out.length}</b> casos por cercanía, empezando ${myPos?'en tu ubicación':'en el centro del mapa'} (≈ ${km.toFixed(1)} km en línea recta). El recorrido quedó dibujado en el mapa y se descargó el Excel con el orden, Street View y "Cómo llegar" de cada punto.</p>
-  <div class="acts"><a class="btn pri" href="${esc(gm)}" target="_blank" rel="noopener" style="text-decoration:none">Abrir las primeras ${first.length} paradas en Google Maps</a><button class="btn" id="rmRoute">Borrar recorrido del mapa</button></div>`);
-  $('rmRoute').onclick=()=>{if(routeLine){map.removeLayer(routeLine);routeLine=null}closeDlg()};
-}
-function backup(){dl(new Blob([JSON.stringify({app:'mapa-dificultades',v:2,exportado:new Date().toISOString(),pts:P.map(toDB),geo:[...GEO.values()]})],{type:'application/json'}),`respaldo_mapa_dificultades_${stamp()}.json`);toast('Respaldo descargado')}
-const EXP={rep:report,comps:listComps,xlsx:expXLSX,pdf:expPDF,csv:expCSV,kml:expKML,ruta:hojaRuta,backup};
-document.addEventListener('click',e=>{const b=e.target.closest('[data-x]');if(!b)return;$('expDD').open=false;if(b.closest('#dlg'))closeDlg();try{EXP[b.dataset.x]()}catch(err){console.error(err);toast('Error al exportar: '+err.message,6000)}});
+    startCmp({id:x.id,name:x.archivo,recibidas:x.recibidas,tasks:null,matches:x.items||[],fecha:x.creado,usuario:x.usuario})}catch(err){busy(null);toast('No se pudo abrir: '+errMsg(err),7000)}});
+async function dumpBase(){
+  try{const all=[];for(let f=0;;f+=1000){busy('Descargando la base…');const d=await API.page(f);all.push(...d);if(d.length<1000)break}busy(null);
+    if(!all.length)return toast('La base está vacía');
+    const rows=all.map(x=>({'Medidor':x.medidor,'Tipo':(TIPOS[x.tipo]||TIPOS.otro).n+(x.sub?' ('+x.sub+')':''),'Estado':x.estado,'Último resultado':x.descripcion,'Fecha':fmtD(x.fecha),'Dirección':x.direccion,'Localidad':x.localidad,'Partido':x.partido,'Operario':x.operario,'Origen':x.origen,'Veces informado':(x.hist||[]).filter(h=>!h.ok).length,'Lat':x.lat,'Lng':x.lng}));
+    dl(new Blob(['\uFEFF'+XLSX.utils.sheet_to_csv(XLSX.utils.json_to_sheet(rows),{FS:';'})],{type:'text/csv;charset=utf-8'}),`base_dificultades_${stamp()}.csv`);toast('Base descargada')}
+  catch(e){busy(null);toast('No se pudo descargar: '+errMsg(e),8000)}}
 
 /* ---------- diálogo ---------- */
 let dlgCb=null;
@@ -912,59 +644,48 @@ $('dX').onclick=closeDlg;
 
 /* ---------- interfaz ---------- */
 let qT;
-$('q').addEventListener('input',e=>{clearTimeout(qT);qT=setTimeout(()=>{FIL.q=norm(e.target.value);render()},200)});
-$('chips').addEventListener('click',e=>{const b=e.target.closest('[data-t]');if(!b)return;const t=b.dataset.t;if(e.detail===2||e.altKey)FIL.tipos=new Set([t]);else FIL.tipos.has(t)?FIL.tipos.delete(t):FIL.tipos.add(t);render()});
-$('estSeg').addEventListener('click',e=>{const b=e.target.closest('[data-e]');if(!b)return;FIL.estado=b.dataset.e;[...$('estSeg').children].forEach(x=>x.classList.toggle('on',x===b));render()});
-const bindSel=(id,k)=>$(id).addEventListener('change',e=>{FIL[k]=e.target.type==='checkbox'?e.target.checked:e.target.value;if(k==='par'){FIL.loc='';refreshSelects()}render(k==='par'||k==='loc'||k==='op')});
-[['fPar','par'],['fLoc','loc'],['fOp','op'],['fSrc','src'],['fUbi','ubi'],['fDes','des'],['fHas','has'],['fRein','rein'],['fVis','vis'],['fOrd','ord']].forEach(a=>bindSel(...a));
-$('clr').onclick=()=>{Object.assign(FIL,{q:'',tipos:DEF_T(),estado:'pendiente',par:'',loc:'',op:'',src:'',ubi:'',des:'',has:'',rein:false,vis:false});
-  $('q').value='';['fUbi','fDes','fHas'].forEach(i=>$(i).value='');$('fRein').checked=$('fVis').checked=false;[...$('estSeg').children].forEach(x=>x.classList.toggle('on',x.dataset.e==='pendiente'));refreshSelects();render(true)};
-$('fitBtn').onclick=()=>CMP?drawCmp(true):fitTo(lastF);
-map.on('moveend',()=>{if(FIL.vis)render();else if(CMP&&CMP.all)drawAll()});
-$('list').addEventListener('click',e=>{
-  const cm=e.target.closest('[data-cm]');
-  if(cm&&CMP){const m=CMP._list[+cm.dataset.cm];const pos=m&&mPos(m);if(!pos)return toast('Sin coordenadas');$('side').classList.remove('open');map.setView(pos,Math.max(map.getZoom(),17));setTimeout(()=>openCmp(m),250);return}
-  const ub=e.target.closest('[data-ub]');
-  if(ub){placing=ub.dataset.ub;document.body.classList.add('placing');$('side').classList.remove('open');toast('Tocá en el mapa dónde está el medidor',6000);return}
-  const it=e.target.closest('.it');if(!it)return;const p=byId.get(it.dataset.id);if(!p)return;
-  if(p.lat==null){toast('Este caso no tiene ubicación: tocá "Ubicar"');return}
-  $('side').classList.remove('open');map.setView([p.lat,p.lng],Math.max(map.getZoom(),17));setTimeout(()=>openPt(p),250)});
-$('sum').addEventListener('click',e=>{if(e.target.id==='verSin'){FIL.ubi='sin';$('fUbi').value='sin';render()}});
+$('q').addEventListener('input',e=>{clearTimeout(qT);qT=setTimeout(()=>{FIL.q=norm(e.target.value);drawCmp()},200)});
+$('chips').addEventListener('click',e=>{const b=e.target.closest('[data-t]');if(!b)return;const t=b.dataset.t;if(e.detail===2||e.altKey)FIL.tipos=new Set([t]);else FIL.tipos.has(t)?FIL.tipos.delete(t):FIL.tipos.add(t);drawCmp()});
+[['fProg','prog'],['fZona','zona'],['fPar','par'],['fHow','how'],['fRev','rev']].forEach(([id,k])=>$(id).addEventListener('change',e=>{FIL[k]=e.target.type==='checkbox'?e.target.checked:e.target.value;drawCmp(k!=='rev'&&k!=='how')}));
+$('fitBtn').onclick=()=>drawCmp(true);
+map.on('moveend',()=>{if(allOn)drawAll()});
+$('list').addEventListener('click',e=>{const cm=e.target.closest('[data-cm]');if(!cm||!CMP)return;const m=CMP._list[+cm.dataset.cm];const pos=m&&mPos(m);
+  if(!pos)return toast('Esta tarea no trae coordenadas');$('side').classList.remove('open');map.setView(pos,Math.max(map.getZoom(),17));setTimeout(()=>openCmp(m),250)});
 $('menuBtn').onclick=()=>$('side').classList.toggle('open');
+$('allBtn').onclick=()=>{if(!CMP)return toast('Primero compará un archivo');allOn=!allOn;$('allBtn').classList.toggle('on',allOn);if(allOn&&map.getZoom()<14)toast('Acercá el mapa (zoom de barrio) para ver todas las tareas recibidas',5000);drawAll()};
 $('satBtn').onclick=()=>{map.removeLayer(BASES[baseAct]);baseAct=baseAct==='calles'?'sat':'calles';BASES[baseAct].addTo(map);$('satBtn').classList.toggle('on',baseAct==='sat')};
-$('heatBtn').onclick=()=>{heatOn=!heatOn;$('heatBtn').classList.toggle('on',heatOn);if(heatOn)render();else if(heat){map.removeLayer(heat);heat=null}};
+$('heatBtn').onclick=()=>{heatOn=!heatOn;$('heatBtn').classList.toggle('on',heatOn);if(!heatOn&&heat){map.removeLayer(heat);heat=null}drawCmp()};
 $('locBtn').onclick=()=>{if(!navigator.geolocation)return toast('Este dispositivo no permite ubicación');toast('Buscando tu ubicación…');
-  navigator.geolocation.getCurrentPosition(pos=>{myPos=[pos.coords.latitude,pos.coords.longitude];if(meMarker)map.removeLayer(meMarker);
-    meMarker=L.circleMarker(myPos,{radius:9,color:'#fff',weight:3,fillColor:'#1a73e8',fillOpacity:1}).addTo(map);map.setView(myPos,17)},()=>toast('No se pudo obtener la ubicación'),{enableHighAccuracy:true,timeout:12000})};
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&placing){placing=null;document.body.classList.remove('placing');toast('Ubicación cancelada')}});
-$('reloadBtn').onclick=()=>{$('userDD').open=false;loadData(false).then(()=>toast('Datos actualizados'))};
+  navigator.geolocation.getCurrentPosition(pos=>{const p=[pos.coords.latitude,pos.coords.longitude];if(meMarker)map.removeLayer(meMarker);
+    meMarker=L.circleMarker(p,{radius:9,color:'#fff',weight:3,fillColor:'#1a73e8',fillOpacity:1}).addTo(map);map.setView(p,16)},()=>toast('No se pudo obtener la ubicación'),{enableHighAccuracy:true,timeout:12000})};
+$('dumpBtn').onclick=()=>{$('userDD').open=false;dumpBase()};
+$('logoutBtn').onclick=async()=>{$('userDD').open=false;if(sb)await sb.auth.signOut();location.reload()};
+document.addEventListener('click',e=>{const d=$('userDD');if(d.open&&!d.contains(e.target))d.open=false});
 $('diagBtn').onclick=async()=>{$('userDD').open=false;if(!sb)return toast('Modo de prueba: no hay base conectada');
-  openDlg('Probar conexión','<p>Probando cada tabla…</p>');const res=[];
+  openDlg('Probar conexión','<p>Probando…</p>');const res=[];
   const run=async(t,fn)=>{try{await fn();res.push([t,'OK',''])}catch(e){res.push([t,'Falla',errMsg(e)])}};
-  const chk=r=>{if(r&&r.error)throw r.error;return r};
-  for(const t of['dificultades','geocache','cargas','comparaciones'])await run('Leer '+t,async()=>chk(await sb.from(t).select('*',{count:'exact',head:true})));
+  for(const t of['dificultades','cargas','comparaciones'])await run('Leer '+t,async()=>chk(await sb.from(t).select('id').limit(1)));
   await run('Escribir dificultades',async()=>{chk(await sb.from('dificultades').upsert({id:'__prueba__',tipo:'otro',hist:[]}));chk(await sb.from('dificultades').delete().eq('id','__prueba__'))});
-  await run('Escribir geocache',async()=>{chk(await sb.from('geocache').upsert({k:'__prueba__'}));chk(await sb.from('geocache').delete().eq('k','__prueba__'))});
-  await run('Escribir cargas',async()=>{const r=chk(await sb.from('cargas').insert({archivo:'__prueba__'}).select('id').single());chk(await sb.from('cargas').delete().eq('id',r.data.id))});
-  await run('Escribir comparaciones',async()=>{const r=chk(await sb.from('comparaciones').insert({archivo:'__prueba__',items:[]}).select('id').single());chk(await sb.from('comparaciones').delete().eq('id',r.data.id))});
+  await run('Escribir cargas',async()=>{const d=chk(await sb.from('cargas').insert({archivo:'__prueba__'}).select('id').single());chk(await sb.from('cargas').delete().eq('id',d.id))});
+  await run('Escribir comparaciones',async()=>{const d=chk(await sb.from('comparaciones').insert({archivo:'__prueba__',items:[]}).select('id').single());chk(await sb.from('comparaciones').delete().eq('id',d.id))});
+  await run('Función de cruce',async()=>chk(await sb.rpc('buscar_dificultades',{meds:['0'],claves:null,solo_dif:true})));
+  await run('Función de totales',async()=>chk(await sb.rpc('resumen_base')));
   const bad=res.filter(r=>r[1]!=='OK').length;
   openDlg('Probar conexión',`<table class="t"><tbody>${res.map(r=>`<tr><td>${esc(r[0])}</td><td><b style="color:${r[1]==='OK'?'#1d7a3a':'#b3261e'}">${r[1]}</b></td><td class="l">${esc(r[2])}</td></tr>`).join('')}</tbody></table>
-  <p class="${bad?'note':''}" style="margin-top:12px">${bad?'Hay tablas con problemas. Lo más común es que el script <b>supabase_setup.sql</b> no se haya ejecutado completo: volvé a pegarlo entero en SQL Editor y tocá Run (no borra datos).':'Todo funciona: la app puede leer y escribir en las cuatro tablas.'}</p>`)};
-$('logoutBtn').onclick=async()=>{$('userDD').open=false;if(sb)await sb.auth.signOut();location.reload()};
-document.addEventListener('click',e=>{for(const d of[$('expDD'),$('userDD')])if(d.open&&!d.contains(e.target))d.open=false});
+  <p class="${bad?'note':''}" style="margin-top:12px">${bad?'Hay pasos con problemas. Volvé a pegar <b>supabase_setup.sql</b> completo en SQL Editor y tocá Run (no borra datos).':'Todo funciona: la app puede leer, escribir y cruzar en la base.'}</p>`)};
 
 /* ---------- inicio de sesión ---------- */
 function showGate(which){$('gate').style.display='flex';$('loading').hidden=which!=='loading';$('cfgForm').hidden=which!=='cfg';$('loginForm').hidden=which!=='login';if(which==='login')setTimeout(()=>$('lgMail').focus(),50)}
-async function enter(user){USER=user;$('whoTxt').textContent=user;$('userBtn').textContent=user.split('@')[0];$('gate').style.display='none';map.invalidateSize();await loadData(true);if(P.some(p=>p.lat==null&&(p.calle||p.dir)))geocodeMissing()}
+async function enter(user){USER=user;$('whoTxt').textContent=user;$('userBtn').textContent=user.split('@')[0];$('gate').style.display='none';map.invalidateSize();loadBase()}
 $('cfgForm').addEventListener('submit',e=>{e.preventDefault();const u=$('cfgUrl').value.trim().replace(/\/+$/,''),k=$('cfgKey').value.trim();
   if(!/^https:\/\/.+/.test(u)||k.length<20){$('cfgErr').textContent='Revisá la URL (empieza con https://) y la clave.';return}
   try{localStorage.setItem('md_sb',JSON.stringify({u,k}))}catch(x){}location.reload()});
 $('loginForm').addEventListener('submit',async e=>{e.preventDefault();$('lgErr').textContent='';$('lgBtn').disabled=true;$('lgBtn').textContent='Entrando…';
   try{const {data,error}=await sb.auth.signInWithPassword({email:$('lgMail').value.trim(),password:$('lgPass').value});if(error)throw error;$('lgPass').value='';await enter(data.user.email)}
-  catch(err){$('lgErr').textContent=/invalid/i.test(err.message||'')?'Email o contraseña incorrectos.':'No se pudo entrar: '+(err.message||err)}
+  catch(err){$('lgErr').textContent=/invalid/i.test(err.message||'')?'Email o contraseña incorrectos.':'No se pudo entrar: '+errMsg(err)}
   $('lgBtn').disabled=false;$('lgBtn').textContent='Entrar'});
 (async()=>{
-  if(window.__MOCK_API){USER='prueba@demo';await enter(USER);window.__app={get P(){return P},get CMP(){return CMP}};return}
+  if(window.__MOCK_API){await enter('prueba@demo');window.__app={get CMP(){return CMP}};return}
   let url=SUPABASE_URL,key=SUPABASE_KEY;
   if(!url||!key){try{const c=JSON.parse(localStorage.getItem('md_sb')||'null');if(c){url=c.u;key=c.k}}catch(x){}}
   if(!url||!key||!window.supabase){showGate('cfg');return}
